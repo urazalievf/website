@@ -22,11 +22,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Build and deploy are separate jobs (GitHub's standard Pages layout).
+  # In one job, deploy-pages asked for the artifact a fraction of a second
+  # after the upload finished and GitHub didn't list it yet ("No artifacts
+  # named github-pages were found"). A separate job also means a failed
+  # deploy can be re-run on its own without uploading a second artifact.
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -51,6 +52,14 @@ jobs:
         with:
           # Upload entire repository
           path: '.'
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
