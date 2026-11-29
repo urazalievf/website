@@ -1,13 +1,17 @@
 {
-  "name": "Bottle open",
-  "winery": "",
-  "vintage": "",
-  "region": "",
-  "country": "",
+  "_note": "Latest Vivino rating. Update when you rate a bottle: https://www.vivino.com/users/urazaliev_f",
+  "name": "Chianti Classico Riserva",
+  "winery": "Il Selciato",
+  "vintage": "2013",
+  "region": "Chianti Classico",
+  "country": "Italy",
   "varietal": "",
-  "rating": 4.2,
-  "notes": "Inky violet. Black plum, dried tobacco, a faint green peppercorn finish. Decanted forty minutes; opened up like it had something to say.",
-  "tags": ["Reds", "Decant 40m", "No agenda"],
-  "when": "Sun evening",
-  "image": ""
+  "rating": 4.0,
+  "notes": "",
+  "where": "Binny's Beverage Depot",
+  "date": "2026-03-13",
+  "image": "https://images.vivino.com/thumbs/6sFdzWKiT3CHA4jrjigJZg_375x500.jpg",
+  "href": "https://www.vivino.com/users/urazaliev_f",
+  "stats": { "ratings": 17 },
+  "tags": []
 }

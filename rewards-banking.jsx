@@ -1,5 +1,4 @@
-/* global React, ReactDOM, SiteNav, SiteFooter, OrbField, StatusBar */
-
+/* global React, SiteNav, SiteFooter, PageHead, OfferRow, mountApp */
 const BANKS = [
   {
     brand: "Charles Schwab",
@@ -11,11 +10,12 @@ const BANKS = [
       "No foreign transaction fees",
       "Free online bill pay + mobile check deposit",
     ],
+    bonusLabel: "Monthly fees",
     bonus: "$0",
-    small: "fee-free",
+    small: "No minimums",
     href: "https://www.schwab.com/client-referral?refrid=REFERAPCN8RGZ",
     cta: "Get one",
-    image: "images/Schwab.png",
+    image: "images/logos/schwab.png",
     mark: "S",
     color: "m-mid",
   },
@@ -69,7 +69,7 @@ const BANKS = [
     small: "gift stock",
     href: "https://join.robinhood.com/feruzu",
     cta: "Get gift stock",
-    image: "images/Robinhood.png",
+    image: "images/logos/robinhood.png",
     mark: "R",
     color: "m-emerald",
   },
@@ -78,58 +78,47 @@ const BANKS = [
 function RewardsBankingApp() {
   return (
     <>
-      <OrbField count={5} />
-      <StatusBar />
       <SiteNav active="rewards" />
 
       <main className="container">
-        <section className="rw-hero">
-          <div className="hero-stamp">
-            <span><span className="num">005</span> / Rewards / Banking</span>
-            <a href="rewards.html" style={{color:'var(--violet)', borderBottom:0, fontFamily:'var(--font-sans)', fontSize:11, letterSpacing:'var(--tr-mono-up)', textTransform:'uppercase'}}>back to all</a>
-            <span style={{color:'var(--lumen-2)'}}>{BANKS.length} account{BANKS.length === 1 ? '' : 's'}</span>
+        <PageHead
+          crumb={{ href: "rewards.html", label: "Referrals" }}
+          title="Bank accounts"
+          lead="The accounts I actually use. Schwab for checking and brokerage, Capital One 360 for no-fee checking and high-yield savings, Robinhood for the play money. Open one through a link and we both get a referral credit."
+        >
+          <div className="note-line">
+            <span><span className="live-dot" aria-hidden="true" /> {BANKS.length} accounts</span>
+            <span>No monthly fees</span>
+            <span>Bonus terms as of September 2026</span>
           </div>
-          <h1>Open an <em>account</em>.</h1>
-          <p className="lead">
-            The accounts I actually use. Schwab for the checking + brokerage core, Capital One 360 for no-fee checking and high-yield savings, Robinhood for the play money. Open through a link and we both get a referral credit.
-          </p>
-        </section>
+        </PageHead>
 
-        <section style={{paddingBottom: 24}}>
-          <div className="rw-section-head">
-            <h2>What I <em>actually</em> bank with.</h2>
-            <div className="stamp-line">As of this month</div>
-          </div>
-          <div className="rw-list">
+        <section>
+          <div className="offers">
             {BANKS.map((b) => (
-              <a key={b.brand + b.name} className="rw-card glass" href={b.href} target="_blank" rel="noreferrer">
-                <div className={"rw-mark " + (b.image ? "m-img m-square" : b.color)}>
-                  {b.image ? <img src={b.image} alt={b.brand} loading="lazy" /> : b.mark}
-                </div>
-                <div className="rw-body">
-                  <div className="brand">{b.brand} · referral</div>
-                  <div className="name">{b.name}</div>
-                  <div className="desc">{b.desc}</div>
-                  {b.benefits && b.benefits.length > 0 && (
-                    <ul className="benefits">
-                      {b.benefits.map((bn, i) => <li key={i}>{bn}</li>)}
-                    </ul>
-                  )}
-                </div>
-                <div className="rw-bonus">
-                  <div className="label">Sign-up bonus</div>
-                  <div className="amt"><em>{b.bonus}</em></div>
-                  <div className="label">{b.small}</div>
-                </div>
-                <span className="rw-cta">{b.cta} →</span>
-              </a>
+              <OfferRow
+                key={b.brand + b.name}
+                media="logo"
+                image={b.image}
+                mark={b.mark}
+                brand={b.brand}
+                name={b.name}
+                desc={b.desc}
+                perks={b.benefits}
+                figureLabel={b.bonusLabel || "Sign-up bonus"}
+                figure={b.bonus}
+                figureNote={b.small.charAt(0).toUpperCase() + b.small.slice(1)}
+                href={b.href}
+                cta={b.cta}
+              />
             ))}
           </div>
         </section>
 
-        <section style={{paddingBottom: 40}}>
-          <div className="rw-fineprint glass">
-            <strong>What you'll need to open.</strong> Your Social Security or Tax Identification Number, your employer's name and mailing address (if applicable), and your email + mobile phone number. Each one takes about ten minutes online. Bonus terms are as of September 2026 — the issuer's page is the source of truth.
+        <section>
+          <div className="fineprint">
+            <p><strong>What you'll need.</strong> Your Social Security or Taxpayer Identification Number, your employer's name and address if you have one, and an email and mobile number. Each account takes about ten minutes to open online.</p>
+            <p><strong>About the bonuses.</strong> Terms are as of September 2026. The bank's page is the source of truth when you apply.</p>
           </div>
         </section>
       </main>
@@ -139,4 +128,4 @@ function RewardsBankingApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<RewardsBankingApp />);
+mountApp(<RewardsBankingApp />);

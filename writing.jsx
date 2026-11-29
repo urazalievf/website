@@ -1,5 +1,7 @@
-/* global React, ReactDOM, SiteNav, SiteFooter, OrbField, StatusBar */
+/* global React, SiteNav, SiteFooter, PageHead, Arrow, mountApp */
 const { useState: wUseState, useMemo: wUseMemo, useEffect: wUseEffect } = React;
+
+const prettyTag = (t) => t === "all" ? "All" : t.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 function WritingApp() {
   const [posts, setPosts] = wUseState([]);
@@ -16,11 +18,12 @@ function WritingApp() {
             const tag = cats.find(c => ['data-engineering','python','machine-learning','databricks','data-science'].includes(c))
                      || cats[0] || 'engineering';
             const d = new Date(item.pubDate);
-            const date = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+            const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
             // Estimate read time at ~220 wpm from the (HTML-stripped) content length.
             const plain = (item.content || item.description || '').replace(/<[^>]+>/g, ' ');
             const words = plain.trim().split(/\s+/).filter(Boolean).length;
-            const read  = words > 0 ? Math.max(1, Math.round(words / 220)) + ' min' : '';
+            // The feed sometimes carries only an excerpt; don't estimate from that.
+            const read  = words >= 400 ? Math.round(words / 220) + ' min read' : '';
             return { date, title: item.title, sum: snippet, tag, href: item.link, thumb: item.thumbnail, read };
           });
           setPosts(mapped);
@@ -42,91 +45,72 @@ function WritingApp() {
 
   return (
     <>
-      <OrbField count={6} />
-      <StatusBar />
       <SiteNav active="writing" />
 
       <main className="container">
-        <section className="wr-hero">
-          <div className="hero-stamp" style={{marginBottom:16}}>
-            <span><span className="num">004</span> / Writing</span>
-            <span>{loading ? '…' : posts.length + ' entries'}</span>
-            <span style={{color:'var(--lumen-2)'}}>· on Medium</span>
-          </div>
-          <h1>Notes, drafts,<br/><em>marginalia</em>.</h1>
-          <p className="lead">
-            Data engineering, mostly. Long-form lives on Medium — this is the index.
-          </p>
-
-          <div className="tag-filters">
+        <PageHead
+          title="Writing"
+          lead="Data engineering, mostly. The long pieces live on Medium; this is the index."
+        >
+          <div className="filters wr-filters" aria-label="Filter by topic">
             {tags.map(tag => (
-              <button
-                key={tag}
-                type="button"
-                className={"tag-filter " + (filter === tag ? "is-active" : "")}
-                onClick={() => setFilter(tag)}
-              >
-                {tag === "all" ? "All · " + posts.length : tag}
+              <button key={tag} type="button"
+                      className={"chip" + (filter === tag ? " is-on" : "")}
+                      aria-pressed={filter === tag}
+                      onClick={() => setFilter(tag)}>
+                {prettyTag(tag)}{tag === "all" && posts.length ? ` ${posts.length}` : ""}
               </button>
             ))}
           </div>
-        </section>
+        </PageHead>
 
-        <section>
-          <div className="wr-list">
-            {visible.map((p) => (
-              <a key={p.href} className="wr-row" href={p.href} target="_blank" rel="noreferrer">
-                <span className="date">{p.date}</span>
-                <span className="title">{p.title}</span>
-                <span className="summary">{p.sum}</span>
-                <span className="meta">
-                  <div>{p.read ? p.read + ' · ' : ''}{p.tag}</div>
-                </span>
-                <span className="arr">↗</span>
-              </a>
+        <section aria-label="Posts">
+          <ol className="wr-list">
+            {loading && Array.from({ length: 4 }).map((_, i) => (
+              <li key={i} className="wr-row is-skeleton" aria-hidden="true">
+                <span className="wr-date"><span className="sk" /></span>
+                <span className="wr-main"><span className="sk sk-title" /><span className="sk" /></span>
+              </li>
             ))}
-            {!loading && visible.length === 0 && (
-              <div style={{padding: '60px 14px', fontFamily: 'var(--font-sans)', color: 'var(--fg-faint)', textAlign: 'center'}}>
-                {posts.length === 0
-                  ? 'Could not load posts from Medium right now — try refresh.'
-                  : `Nothing here under "${filter}" — yet.`}
-              </div>
-            )}
-            {loading && (
-              <div style={{padding: '60px 14px', fontFamily: 'var(--font-sans)', color: 'var(--fg-faint)', textAlign: 'center'}}>
-                Loading posts from Medium…
-              </div>
-            )}
-          </div>
+            {visible.map((p) => (
+              <li key={p.href}>
+                <a className="wr-row" href={p.href} target="_blank" rel="noreferrer">
+                  <span className="wr-date num">{p.date}</span>
+                  <span className="wr-main">
+                    <span className="wr-title">{p.title}</span>
+                    {p.sum && <span className="wr-sum">{p.sum}</span>}
+                    <span className="wr-meta">{[p.read, prettyTag(p.tag)].filter(Boolean).join(", ")}</span>
+                  </span>
+                  <Arrow dir="out" />
+                </a>
+              </li>
+            ))}
+          </ol>
+          {!loading && visible.length === 0 && (
+            <p className="wr-empty">
+              {posts.length === 0
+                ? <>Medium didn't answer just now. Refresh, or read everything at <a href="https://medium.feruzurazaliev.com" target="_blank" rel="noreferrer">medium.feruzurazaliev.com</a>.</>
+                : `Nothing under "${prettyTag(filter)}" yet.`}
+            </p>
+          )}
         </section>
 
-        <section style={{ paddingBottom: 40 }}>
-          <div className="wr-callouts">
-            <div className="wr-sub glass glass--violet">
-              <div className="hero-stamp" style={{marginBottom: 4}}>
-                <span><span className="num">005</span> / Letter</span>
-                <span style={{color: 'var(--fg-faint)'}}>—— monthly-ish</span>
-              </div>
-              <h3>One letter, <em>a month</em>. No more.</h3>
-              <p>What I read, what I built, what I'd rebuild. Short, low-pressure, never sold. Unsubscribe with one click.</p>
-              <a
-                className="btn btn-primary"
-                href="https://medium.feruzurazaliev.com/subscribe"
-                target="_blank"
-                rel="noreferrer"
-                style={{display:'inline-block', marginTop: 14}}
-              >
-                Subscribe on Medium →
-              </a>
-            </div>
-
-            <aside className="wr-side glass">
-              <h6>Working on</h6>
-              <div className="bullet"><span className="b">●</span><span>A long one on Spark partitioning</span></div>
-              <div className="bullet"><span className="b">○</span><span>Tasting notes — Kakheti '23 vintage</span></div>
-              <div className="bullet"><span className="b">○</span><span>Re-read of <em style={{color:'var(--lumen)',fontStyle:'italic'}}>Skin in the Game</em></span></div>
-              <div className="bullet"><span className="b">○</span><span>A short list of unfashionable opinions</span></div>
-            </aside>
+        <section className="wr-callouts">
+          <div className="wr-letter">
+            <h2>One letter a month</h2>
+            <p>What I read, what I built, what I'd rebuild. Short, low-pressure, never sold. Unsubscribe with one click.</p>
+            <a className="btn btn-primary" href="https://medium.feruzurazaliev.com/subscribe" target="_blank" rel="noreferrer">
+              Subscribe on Medium <Arrow dir="out" size={14} />
+            </a>
+          </div>
+          <div className="wr-next">
+            <h2>In the drafts</h2>
+            <ul>
+              <li className="is-active"><span className="live-dot" aria-hidden="true" />A long one on Spark partitioning</li>
+              <li>Tasting notes from the Kakheti 2023 vintage</li>
+              <li>A re-read of <em>Skin in the Game</em></li>
+              <li>A short list of unfashionable opinions</li>
+            </ul>
           </div>
         </section>
       </main>
@@ -136,4 +120,4 @@ function WritingApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<WritingApp />);
+mountApp(<WritingApp />);

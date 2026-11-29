@@ -1,268 +1,9 @@
-/* global React */ // v2026-05-05a
-const { useState: gUseState, useEffect: gUseEffect, useRef: gUseRef, useMemo: gUseMemo } = React;
+/* global React, Arrow, formatClock, Ticker */
+const { useState: gUseState, useEffect: gUseEffect, useRef: gUseRef } = React;
 
 /* ─────────────────────────────────────────────────────────────────
-   OrbField — drifting blurred color blobs behind everything.
-   Positions use a golden-angle distribution so they spread evenly
-   instead of clumping. The whole field follows the cursor with a
-   parallax lean — each orb has its own depth so the field has motion.
+   Shared helpers
    ───────────────────────────────────────────────────────────────── */
-function OrbField({ count = 6 }) {
-  const fieldRef = gUseRef(null);
-
-  const orbs = gUseMemo(() => {
-    const palette = [
-      "radial-gradient(circle, rgba(139,92,255,0.70), transparent 70%)",
-      "radial-gradient(circle, rgba(255,180,84,0.60), transparent 70%)",
-      "radial-gradient(circle, rgba(110,231,255,0.45), transparent 70%)",
-      "radial-gradient(circle, rgba(166,132,255,0.60), transparent 70%)",
-      "radial-gradient(circle, rgba(255,210,138,0.55), transparent 70%)",
-      "radial-gradient(circle, rgba(139,92,255,0.55), transparent 70%)",
-    ];
-    // Golden-angle spread for even distribution across the viewport.
-    const PHI = 0.61803398875;
-    return Array.from({ length: count }).map((_, i) => {
-      // deterministic-ish jitter per orb, but stable across renders
-      const t  = (i + 1) * PHI;
-      const tx = (i * 0.27 + 0.13) % 1;
-      const ty = (i * 0.41 + 0.29) % 1;
-      return {
-        id: i,
-        size: 360 + (((i * 137) % 380)),
-        // map [0,1) → [6, 94] so orbs stay clearly inside viewport
-        top:  6 + ((t * 1.7) % 1) * 88,
-        left: 6 + ((tx + ty) % 1)   * 88,
-        bg: palette[i % palette.length],
-        anim: `orb-drift-${(i % 4) + 1}`,
-        dur: 18 + ((i * 7) % 22),
-        delay: -((i * 3) % 20),
-        // parallax depth: 0 = pinned, 1 = max travel toward cursor
-        depth: 0.25 + ((i * 0.137) % 0.75),
-      };
-    });
-  }, [count]);
-
-  // Track mouse → translate each orb proportionally to its depth.
-  // rAF-throttled so it stays cheap on slow GPUs.
-  gUseEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let target = { x: 0, y: 0 };   // -1..1 from viewport center
-    let current = { x: 0, y: 0 };  // eased
-    let raf = 0;
-
-    const onMove = (e) => {
-      const w = window.innerWidth || 1;
-      const h = window.innerHeight || 1;
-      target.x = (e.clientX / w) * 2 - 1;
-      target.y = (e.clientY / h) * 2 - 1;
-    };
-    const onLeave = () => { target.x = 0; target.y = 0; };
-
-    const tick = () => {
-      // ease toward target
-      current.x += (target.x - current.x) * 0.08;
-      current.y += (target.y - current.y) * 0.08;
-
-      const orbsEls = field.querySelectorAll(".orb-wrap");
-      orbsEls.forEach((el, i) => {
-        const d = orbs[i] ? orbs[i].depth : 0.5;
-        // Max travel ~60px on a fully-deflected cursor.
-        const tx = -current.x * 60 * d;
-        const ty = -current.y * 60 * d;
-        el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
-      });
-      raf = requestAnimationFrame(tick);
-    };
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("pointerleave", onLeave);
-    document.addEventListener("mouseleave", onLeave);
-    raf = requestAnimationFrame(tick);
-
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerleave", onLeave);
-      document.removeEventListener("mouseleave", onLeave);
-      cancelAnimationFrame(raf);
-    };
-  }, [orbs]);
-
-  return (
-    <div className="orb-field" aria-hidden="true" ref={fieldRef}>
-      {orbs.map(o => (
-        <div
-          key={o.id}
-          className="orb-wrap"
-          style={{
-            position: "absolute",
-            top:  `${o.top}%`,
-            left: `${o.left}%`,
-            width: o.size, height: o.size,
-            transition: "transform 0.6s cubic-bezier(.2,.8,.2,1)",
-            willChange: "transform",
-          }}
-        >
-          <div
-            className="orb"
-            style={{
-              position: "absolute",
-              inset: 0,
-              top: 0, left: 0,
-              background: o.bg,
-              animation: `${o.anim} ${o.dur}s ease-in-out ${o.delay}s infinite`,
-            }}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────
-   StatusBar — clock, location, weather (live via Open-Meteo; Chicago
-   until the visitor locates themselves on the globe)
-   ───────────────────────────────────────────────────────────────── */
-const HOME_COORDS = { lat: 41.88, lon: -87.63 }; // Chicago
-
-// Open-Meteo (free, no key) → "53°F · clear", or null
-async function fetchWeather(lat, lon) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&temperature_unit=fahrenheit`;
-  const r = await fetch(url);
-  const d = await r.json();
-  const cw = d.current_weather;
-  if (!cw) return null;
-  const wc = cw.weathercode;
-  // WMO weather codes → simple labels
-  const label = wc === 0 ? "clear" : wc <= 3 ? "partly cloudy" : wc <= 9 ? "foggy"
-    : wc <= 19 ? "drizzle" : wc <= 29 ? "rain" : wc <= 39 ? "snow"
-    : wc <= 49 ? "foggy" : wc <= 59 ? "drizzle" : wc <= 69 ? "rain"
-    : wc <= 79 ? "snow" : wc <= 84 ? "showers" : wc <= 94 ? "thunderstorm" : "stormy";
-  return `${Math.round(cw.temperature)}°F · ${label}`;
-}
-
-function StatusBar() {
-  const [t, setT] = gUseState(() => new Date());
-  const [loc, setLoc] = gUseState(null); // { city, timeZone, weather }
-  const [homeWeather, setHomeWeather] = gUseState(null);
-
-  gUseEffect(() => {
-    const i = setInterval(() => setT(new Date()), 30_000);
-    return () => clearInterval(i);
-  }, []);
-
-  gUseEffect(() => {
-    let cancelled = false;
-    fetchWeather(HOME_COORDS.lat, HOME_COORDS.lon)
-      .then(w => { if (!cancelled) setHomeWeather(w); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
-
-  gUseEffect(() => {
-    const onLocated = async (e) => {
-      const { lat, lon, city, timeZone } = e.detail;
-      setLoc({ city, timeZone, weather: null });
-      try {
-        const weather = await fetchWeather(lat, lon);
-        if (weather) setLoc(l => ({ ...l, weather }));
-      } catch(e) {}
-    };
-    window.addEventListener("user-located", onLocated);
-    return () => window.removeEventListener("user-located", onLocated);
-  }, []);
-
-  const timeZone = loc?.timeZone || "America/Chicago";
-  const city = loc?.city || "Chicago, IL";
-  const time = t.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
-  const date = t.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "2-digit" });
-
-  const weather = loc ? loc.weather : homeWeather;
-
-  return (
-    <div className="statusbar">
-      <span className="seg">
-        <span className="dot" />
-        <span className="label-name">Status</span>
-        <span className="val">online</span>
-      </span>
-      <span className="seg hide-sm">
-        <span className="label-name">Local</span>
-        <span className="val violet">{time} {loc ? "" : "CT"}</span>
-        <span className="val" style={{color: "var(--lumen-3)"}}>· {date}</span>
-      </span>
-      {weather && (
-        <span className="seg hide-sm">
-          <span className="label-name">Weather</span>
-          <span className="val amber">{weather}</span>
-        </span>
-      )}
-      {loc?.city && (
-        <span className="seg hide-sm">
-          <span className="label-name">Location</span>
-          <span className="val" style={{color:"var(--violet)"}}>{loc.city}</span>
-        </span>
-      )}
-      <span className="seg pushright hide-sm">
-        <span className="label-name">v</span>
-        <span className="val">3.0</span>
-      </span>
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────
-   InfiniteCounter — counts up to target on mount, then sits there.
-   ───────────────────────────────────────────────────────────────── */
-function CountUp({ to, suffix = "", duration = 1400, decimals = 0 }) {
-  const [v, setV] = gUseState(0);
-  const ref = gUseRef(null);
-  gUseEffect(() => {
-    let started = false;
-    const obs = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting && !started) {
-        started = true;
-        const start = performance.now();
-        const tick = (now) => {
-          const p = Math.min(1, (now - start) / duration);
-          const eased = 1 - Math.pow(1 - p, 3);
-          setV(eased * to);
-          if (p < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }
-    }, { threshold: 0.4 });
-    if (ref.current) obs.observe(ref.current);
-    return () => obs.disconnect();
-  }, [to, duration]);
-  const display = decimals ? v.toFixed(decimals) : Math.round(v).toString();
-  return <span ref={ref} className="counter">{display}{suffix}</span>;
-}
-
-/* ─────────────────────────────────────────────────────────────────
-   ListenCarousel — Last.fm-flavored row of recent tracks.
-   Pulls live from Last.fm if an API key is set; falls back to the
-   curated seed below when the key is missing or the request fails.
-   Get a free key at https://www.last.fm/api/account/create
-   ───────────────────────────────────────────────────────────────── */
-const LASTFM_API_KEY = "f0bfcc59305e8b9c3fe9793bf524fb86";  // public read-only key, fine to ship
-const LASTFM_USER    = "urazaliev_f";   // change if username ever shifts
-const LASTFM_LIMIT   = 8;
-const LASTFM_REFRESH_MS = 60_000;       // re-poll once a minute
-
-const LISTENS_SEED = [
-  { id: 1, title: "Wild God",                    artist: "Nick Cave & The Bad Seeds", initial: "W", progress: 62, now: true,  when: "playing now" },
-  { id: 2, title: "Dance, No One's Watching",   artist: "Ezra Collective",            initial: "D", progress: 100, when: "23m ago" },
-  { id: 3, title: "Tabula Rasa",                 artist: "Arvo Pärt",                  initial: "T", progress: 100, when: "1h ago" },
-  { id: 4, title: "A LA SALA",                    artist: "Khruangbin",                 initial: "A", progress: 100, when: "Sun" },
-  { id: 5, title: "Blackstar",                   artist: "David Bowie",                initial: "B", progress: 100, when: "Sun" },
-  { id: 6, title: "Lift Your Skinny Fists…",     artist: "Godspeed You! Black Emperor",initial: "L", progress: 100, when: "Sat" },
-  { id: 7, title: "Blue Train",                  artist: "John Coltrane",              initial: "B", progress: 100, when: "Fri" },
-  { id: 8, title: "OK Computer",                 artist: "Radiohead",                  initial: "O", progress: 100, when: "Fri" },
-];
-
 function relativeTime(unixSeconds) {
   if (!unixSeconds) return "";
   const diff = Math.floor(Date.now() / 1000) - Number(unixSeconds);
@@ -272,37 +13,71 @@ function relativeTime(unixSeconds) {
   const days = Math.floor(diff / 86400);
   if (days === 1) return "yesterday";
   if (days < 7)   return days + "d ago";
-  return new Date(Number(unixSeconds) * 1000).toLocaleDateString(undefined, { weekday: "short" });
+  return new Date(Number(unixSeconds) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+// Pause work (polling, WebGL) while an element is off screen.
+function useInView(ref, rootMargin = "200px") {
+  const [inView, setInView] = gUseState(false);
+  gUseEffect(() => {
+    const el = ref.current;
+    if (!el || !("IntersectionObserver" in window)) { setInView(true); return; }
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref, rootMargin]);
+  return inView;
+}
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ─────────────────────────────────────────────────────────────────
+   ListeningCarousel — Last.fm recent tracks and top charts.
+   ───────────────────────────────────────────────────────────────── */
+const LASTFM_API_KEY = "f0bfcc59305e8b9c3fe9793bf524fb86";  // public read-only key
+const LASTFM_USER    = "urazaliev_f";
+const LASTFM_REFRESH_MS = 60_000;
+
+const LISTEN_VIEWS = [
+  { id: "recent",  label: "Recent",      method: "user.getrecenttracks", limit: 10 },
+  { id: "artists", label: "Top artists", method: "user.gettopartists",   limit: 10 },
+  { id: "albums",  label: "Top albums",  method: "user.gettopalbums",    limit: 10 },
+  { id: "tracks",  label: "Top tracks",  method: "user.gettoptracks",    limit: 10 },
+];
+const LISTEN_PERIODS = [
+  { id: "7day",    label: "7 days" },
+  { id: "1month",  label: "Month" },
+  { id: "3month",  label: "3 months" },
+  { id: "12month", label: "Year" },
+  { id: "overall", label: "All time" },
+];
+
 function ListeningCarousel() {
-  const VIEWS = [
-    { id: "recent",  label: "Recent",       method: "user.getrecenttracks", limit: 10 },
-    { id: "artists", label: "Top artists",  method: "user.gettopartists",   limit: 10 },
-    { id: "albums",  label: "Top albums",   method: "user.gettopalbums",    limit: 10 },
-    { id: "tracks",  label: "Top tracks",   method: "user.gettoptracks",    limit: 10 },
-  ];
-  const PERIODS = [
-    { id: "7day",    label: "7 days" },
-    { id: "1month",  label: "1 month" },
-    { id: "3month",  label: "3 months" },
-    { id: "12month", label: "1 year" },
-    { id: "overall", label: "All time" },
-  ];
-
-  const [view, setView]     = gUseState("recent");
-  const [period, setPeriod] = gUseState("1month");
-  const [items, setItems]   = gUseState([]);
-  const [isLive, setIsLive] = gUseState(false);
+  const [view, setView]       = gUseState("recent");
+  const [period, setPeriod]   = gUseState("1month");
+  const [items, setItems]     = gUseState([]);
   const [loading, setLoading] = gUseState(true);
+  const [failed, setFailed]   = gUseState(false);
+  const wrapRef = gUseRef(null);
+  const inView = useInView(wrapRef);
 
-  // Single fetch effect — re-runs whenever view / period changes.
   gUseEffect(() => {
     if (!LASTFM_API_KEY) { setLoading(false); return; }
-    const v = VIEWS.find(x => x.id === view);
+    const v = LISTEN_VIEWS.find(x => x.id === view);
     if (!v) return;
     let cancelled = false;
     setLoading(true);
+
+    const pickImg = (arr) => {
+      if (!Array.isArray(arr)) return "";
+      for (const sz of ["extralarge", "large", "medium", "small"]) {
+        const m = arr.find(im => im.size === sz);
+        if (m && m["#text"]) return m["#text"];
+      }
+      return "";
+    };
 
     async function pull() {
       try {
@@ -314,202 +89,147 @@ function ListeningCarousel() {
           `format=json`,
         ];
         if (view !== "recent") params.push(`period=${period}`);
-        const url = `https://ws.audioscrobbler.com/2.0/?${params.join("&")}`;
-        const r = await fetch(url);
+        const r = await fetch(`https://ws.audioscrobbler.com/2.0/?${params.join("&")}`);
         if (!r.ok) throw new Error("lastfm " + r.status);
         const data = await r.json();
 
         let raw = [];
-        if (view === "recent")  raw = (data?.recenttracks?.track) || [];
-        if (view === "artists") raw = (data?.topartists?.artist)  || [];
-        if (view === "albums")  raw = (data?.topalbums?.album)    || [];
-        if (view === "tracks")  raw = (data?.toptracks?.track)    || [];
+        if (view === "recent")  raw = data?.recenttracks?.track || [];
+        if (view === "artists") raw = data?.topartists?.artist  || [];
+        if (view === "albums")  raw = data?.topalbums?.album    || [];
+        if (view === "tracks")  raw = data?.toptracks?.track    || [];
         if (cancelled) return;
 
-        const pickImg = (arr) => {
-          if (!Array.isArray(arr)) return "";
-          const want = ["extralarge","large","medium","small"];
-          for (const sz of want) {
-            const m = arr.find(im => im.size === sz);
-            if (m && m["#text"]) return m["#text"];
-          }
-          return "";
-        };
-
+        const fallbackUrl = `https://www.last.fm/user/${LASTFM_USER}`;
         const mapped = raw.map((t, i) => {
           if (view === "recent") {
             const nowPlaying = t["@attr"]?.nowplaying === "true";
-            const ts = t.date?.uts;
             return {
-              id: (t.url || (t.name + i)) + "-" + i,
-              title: t.name || "—",
+              id: (t.url || t.name) + "-" + i,
+              title: t.name || "Untitled",
               subtitle: t.artist?.["#text"] || t.artist?.name || "",
               cover: pickImg(t.image),
-              now: !!nowPlaying,
-              trailing: nowPlaying ? "playing now" : relativeTime(ts),
-              url: t.url || `https://www.last.fm/user/${LASTFM_USER}`,
+              now: nowPlaying,
+              trailing: nowPlaying ? "Playing now" : relativeTime(t.date?.uts),
+              url: t.url || fallbackUrl,
               rank: null,
             };
           }
-          if (view === "artists") {
-            return {
-              id: (t.url || t.name) + "-" + i,
-              title: t.name || "—",
-              subtitle: "",
-              cover: pickImg(t.image), // last.fm artist images are mostly placeholders, may be empty
-              now: false,
-              trailing: `${Number(t.playcount || 0).toLocaleString()} plays`,
-              url: t.url || `https://www.last.fm/user/${LASTFM_USER}`,
-              rank: i + 1,
-            };
-          }
-          if (view === "albums") {
-            return {
-              id: (t.url || (t.name + i)) + "-" + i,
-              title: t.name || "—",
-              subtitle: t.artist?.name || t.artist?.["#text"] || "",
-              cover: pickImg(t.image),
-              now: false,
-              trailing: `${Number(t.playcount || 0).toLocaleString()} plays`,
-              url: t.url || `https://www.last.fm/user/${LASTFM_USER}`,
-              rank: i + 1,
-            };
-          }
-          // tracks
           return {
-            id: (t.url || (t.name + i)) + "-" + i,
-            title: t.name || "—",
-            subtitle: t.artist?.name || t.artist?.["#text"] || "",
+            id: (t.url || t.name) + "-" + i,
+            title: t.name || "Untitled",
+            subtitle: view === "artists" ? "" : (t.artist?.name || t.artist?.["#text"] || ""),
             cover: pickImg(t.image),
             now: false,
             trailing: `${Number(t.playcount || 0).toLocaleString()} plays`,
-            url: t.url || `https://www.last.fm/user/${LASTFM_USER}`,
+            url: t.url || fallbackUrl,
             rank: i + 1,
           };
         });
 
-        // Last.fm artist images are unreliable — fill from iTunes for any rows
-        // that came back empty.
+        // Last.fm artwork is often blank; fill the gaps from iTunes.
         const needArt = mapped.filter(m => !m.cover);
         if (needArt.length) {
-          const enrich = await Promise.all(needArt.map(async (m) => {
+          const found = await Promise.all(needArt.map(async (m) => {
             try {
-              const q = encodeURIComponent(view === "artists"
-                ? m.title
-                : `${m.subtitle} ${m.title}`);
-              const ent = view === "artists" ? "musicArtist"
-                       : view === "albums"  ? "album"
-                       : "song";
+              const q = encodeURIComponent(view === "artists" ? m.title : `${m.subtitle} ${m.title}`);
+              const ent = view === "artists" ? "musicArtist" : view === "albums" ? "album" : "song";
               const r2 = await fetch(`https://itunes.apple.com/search?term=${q}&entity=${ent}&limit=1`);
               if (!r2.ok) return [m.id, ""];
               const d2 = await r2.json();
               const art = d2?.results?.[0]?.artworkUrl100;
-              return [m.id, art ? art.replace("100x100bb", "300x300bb") : ""];
+              return [m.id, art ? art.replace("100x100bb", "200x200bb") : ""];
             } catch { return [m.id, ""]; }
           }));
-          const lookup = Object.fromEntries(enrich);
+          const lookup = Object.fromEntries(found);
           mapped.forEach(m => { if (lookup[m.id]) m.cover = lookup[m.id]; });
         }
 
-        if (!cancelled) {
-          setItems(mapped);
-          setIsLive(true);
-          setLoading(false);
-        }
+        if (!cancelled) { setItems(mapped); setFailed(false); setLoading(false); }
       } catch (err) {
-        if (!cancelled) { setIsLive(false); setLoading(false); }
+        if (!cancelled) { setFailed(true); setLoading(false); }
       }
     }
 
     pull();
-    const id = view === "recent" ? setInterval(pull, LASTFM_REFRESH_MS) : null;
+    // Only the recent list changes minute to minute, and only poll while visible.
+    const id = view === "recent" && inView ? setInterval(pull, LASTFM_REFRESH_MS) : null;
     return () => { cancelled = true; if (id) clearInterval(id); };
-  }, [view, period]);
+  }, [view, period, inView]);
 
   const isTop = view !== "recent";
-  const subtitle = view === "recent"
-    ? (isLive ? "live · scrobbled" : "scrobbled")
-    : `top ${view} · ${PERIODS.find(p => p.id === period)?.label.toLowerCase()}`;
 
   return (
-    <div className="listen-carousel glass">
-      <div className="hero-stamp" style={{marginBottom: 16}}>
-        <span><span className="num">●</span> Last.fm · {LASTFM_USER}</span>
-        <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>—— {subtitle}</span>
-      </div>
-
-      <div className="listen-tabs" role="tablist">
-        {VIEWS.map(v => (
-          <button key={v.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v.id}
-                  className={"listen-tab" + (view === v.id ? " is-on" : "")}
-                  onClick={() => setView(v.id)}>
-            {v.label}
-          </button>
-        ))}
-      </div>
-
-      {isTop && (
-        <div className="listen-periods">
-          {PERIODS.map(p => (
-            <button key={p.id}
-                    type="button"
-                    className={"listen-period" + (period === p.id ? " is-on" : "")}
-                    onClick={() => setPeriod(p.id)}>
-              {p.label}
+    <div className="listen panel" ref={wrapRef}>
+      <div className="listen-controls">
+        <div className="segmented" role="tablist" aria-label="Listening view">
+          {LISTEN_VIEWS.map(v => (
+            <button key={v.id} type="button" role="tab" aria-selected={view === v.id}
+                    className={"segmented-btn" + (view === v.id ? " is-on" : "")}
+                    onClick={() => setView(v.id)}>
+              {v.label}
             </button>
           ))}
         </div>
-      )}
-
-      <div className="listen-list">
-        {loading && items.length === 0 && (
-          <div className="listen-empty">loading scrobbles…</div>
+        {isTop && (
+          <div className="listen-periods" aria-label="Time range">
+            {LISTEN_PERIODS.map(p => (
+              <button key={p.id} type="button"
+                      className={"chip" + (period === p.id ? " is-on" : "")}
+                      aria-pressed={period === p.id}
+                      onClick={() => setPeriod(p.id)}>
+                {p.label}
+              </button>
+            ))}
+          </div>
         )}
+      </div>
+
+      <div className={"listen-list" + (loading && items.length ? " is-loading" : "")}>
+        {loading && items.length === 0 && Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="listen-row is-skeleton" aria-hidden="true">
+            <span className="lr-rank" />
+            <span className="lr-cover" />
+            <span className="lr-text"><span className="sk sk-1" /><span className="sk sk-2" /></span>
+          </div>
+        ))}
         {!loading && items.length === 0 && (
-          <div className="listen-empty">no data — try a different range.</div>
+          <p className="listen-empty">
+            {failed ? "Last.fm didn't answer. Try again in a minute." : "Nothing in this range yet. Pick a longer one."}
+          </p>
         )}
         {items.map(l => (
-          <a key={l.id}
-             className={"listen-row" + (l.now ? " is-now" : "")}
-             href={l.url}
-             target="_blank" rel="noreferrer">
-            {l.rank != null
-              ? <span className="lr-rank">{String(l.rank).padStart(2,"0")}</span>
-              : <span className="lr-rank lr-rank--dot">{l.now ? <span className="dot" /> : "·"}</span>}
+          <a key={l.id} className={"listen-row" + (l.now ? " is-now" : "")}
+             href={l.url} target="_blank" rel="noreferrer">
+            <span className="lr-rank num">
+              {l.rank != null ? l.rank : l.now ? <span className="eq" aria-label="Playing now"><i /><i /><i /></span> : null}
+            </span>
             <span className="lr-cover" aria-hidden="true">
               {l.cover
-                ? <img src={l.cover} alt="" loading="lazy"
-                       onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                : <span className="lr-fallback">{(l.title || "?").trim().slice(0,1).toUpperCase()}</span>}
+                ? <img src={l.cover} alt="" loading="lazy" decoding="async"
+                       onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+                : <span className="lr-fallback">{(l.title || "?").trim().slice(0, 1).toUpperCase()}</span>}
             </span>
             <span className="lr-text">
               <span className="lr-title">{l.title}</span>
               {l.subtitle && <span className="lr-sub">{l.subtitle}</span>}
             </span>
-            <span className={"lr-trailing" + (l.now ? " is-now" : "")}>{l.trailing}</span>
+            <span className={"lr-trailing num" + (l.now ? " is-now" : "")}>{l.trailing}</span>
           </a>
         ))}
       </div>
-
-      <a className="listen-foot" href={`https://www.last.fm/user/${LASTFM_USER}`} target="_blank" rel="noreferrer">
-        Full profile on Last.fm →
-      </a>
     </div>
   );
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   ChessBoard — a real, playable, simplified board.
-   Click a piece, then a target square. No castling/en passant/promotion.
-   Just legal-ish moves so a visitor can push pawns around.
+   ChessBoard — a small playable board against a two-ply engine.
+   No castling or en passant; pawns promote to queens.
    ───────────────────────────────────────────────────────────────── */
-const PIECES = {
-  K:"♔", Q:"♕", R:"♖", B:"♗", N:"♘", P:"♙",
-  k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟",
-};
+// One filled glyph per piece, colored by side, with the text-style
+// selector so phones don't swap in emoji pawns.
+const PIECE_GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const PIECE_NAME  = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
 const INITIAL = [
   ["r","n","b","q","k","b","n","r"],
   ["p","p","p","p","p","p","p","p"],
@@ -644,12 +364,13 @@ function searchBest(board, side, depth, alpha, beta) {
 
 function ChessBoard() {
   const [board, setBoard] = gUseState(INITIAL.map(row => row.slice()));
-  const [sel, setSel]   = gUseState(null);   // [r,c]
+  const [sel, setSel]     = gUseState(null);   // [r,c]
   const [legal, setLegal] = gUseState([]);
-  const [turn, setTurn] = gUseState("w");
-  const [moves, setMoves] = gUseState([]);   // log of "e2-e4"
+  const [turn, setTurn]   = gUseState("w");
+  const [moves, setMoves] = gUseState([]);
   const [thinking, setThinking] = gUseState(false);
-  const [history, setHistory] = gUseState([]); // snapshots taken before each white move
+  const [history, setHistory]   = gUseState([]); // snapshots before each white move
+  const [last, setLast]   = gUseState(null);     // { from, to } of the latest move
 
   gUseEffect(() => {
     if (turn !== "b" || thinking) return;
@@ -661,10 +382,11 @@ function ChessBoard() {
         const note = `${squareName(m.from[0], m.from[1])}${captured ? "x" : "-"}${squareName(m.to[0], m.to[1])}`;
         setBoard(applyMove(board, m));
         setMoves(ms => [...ms, { ply: ms.length + 1, t: "b", n: note }]);
+        setLast(m);
         setTurn("w");
       }
       setThinking(false);
-    }, 60);
+    }, 280);
     return () => clearTimeout(handle);
   }, [turn]);
 
@@ -672,23 +394,21 @@ function ChessBoard() {
     if (thinking || turn !== "w") return;
     const p = board[r][c];
     if (sel) {
-      if (sel[0] === r && sel[1] === c) {
-        setSel(null); setLegal([]); return;
-      }
-      const isLegal = legal.some(([rr, cc]) => rr === r && cc === c);
-      if (isLegal) {
+      if (sel[0] === r && sel[1] === c) { setSel(null); setLegal([]); return; }
+      if (legal.some(([rr, cc]) => rr === r && cc === c)) {
         const captured = board[r][c];
         const note = `${squareName(sel[0], sel[1])}${captured ? "x" : "-"}${squareName(r, c)}`;
-        setHistory(h => [...h, { board, moves }]);
+        setHistory(h => [...h, { board, moves, last }]);
         setBoard(applyMove(board, { from: sel, to: [r, c] }));
         setMoves(m => [...m, { ply: m.length + 1, t: "w", n: note }]);
+        setLast({ from: sel, to: [r, c] });
         setSel(null);
         setLegal([]);
         setTurn("b");
         return;
       }
     }
-    if (p && ((turn === "w" && isWhite(p)) || (turn === "b" && isBlack(p)))) {
+    if (p && isWhite(p)) {
       setSel([r, c]);
       setLegal(pieceMoves(board, r, c));
     } else {
@@ -699,7 +419,7 @@ function ChessBoard() {
   const reset = () => {
     setBoard(INITIAL.map(row => row.slice()));
     setSel(null); setLegal([]); setTurn("w"); setMoves([]); setThinking(false);
-    setHistory([]);
+    setHistory([]); setLast(null);
   };
 
   const takeBack = () => {
@@ -707,684 +427,586 @@ function ChessBoard() {
     const prev = history[history.length - 1];
     setBoard(prev.board);
     setMoves(prev.moves);
+    setLast(prev.last);
     setHistory(h => h.slice(0, -1));
     setTurn("w");
     setSel(null);
     setLegal([]);
   };
 
+  // Pair plies into numbered full moves: 1. e2-e4 e7-e5
+  const rows = [];
+  for (let i = 0; i < moves.length; i += 2) rows.push([moves[i], moves[i + 1]]);
+  const isLast = (r, c) => last && ((last.from[0] === r && last.from[1] === c) || (last.to[0] === r && last.to[1] === c));
+
   return (
-    <div className="chess-wrap glass">
-      <div>
-        <div className="hero-stamp" style={{marginBottom: 12}}>
-          <span><span className="num">●</span> Chess.com · open game</span>
-          <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>—— click a piece, then a square</span>
-        </div>
-        <div className="chess-board">
-          {board.map((row, r) =>
-            row.map((p, c) => {
-              const isSel = sel && sel[0] === r && sel[1] === c;
-              const tgt   = legal.some(([rr, cc]) => rr === r && cc === c);
-              const cap   = tgt && p;
-              const lightSquare = (r + c) % 2 === 0;
-              return (
-                <div
-                  key={r + "-" + c}
-                  className={[
-                    "chess-cell",
-                    lightSquare ? "light" : "dark",
-                    isSel ? "is-selected" : "",
-                    tgt && !cap ? "is-target" : "",
-                    cap ? "is-capture" : "",
-                  ].join(" ")}
-                  onClick={() => click(r, c)}
-                >
-                  {p && (
-                    <span className={"piece " + (isWhite(p) ? "white" : "black")}>
-                      {PIECES[p]}
-                    </span>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
+    <div className="chess panel">
+      <div className="chess-board" role="group" aria-label="Chess board, you play white">
+        {board.map((row, r) =>
+          row.map((p, c) => {
+            const isSel = sel && sel[0] === r && sel[1] === c;
+            const tgt   = legal.some(([rr, cc]) => rr === r && cc === c);
+            const cls = [
+              "chess-cell",
+              (r + c) % 2 === 0 ? "light" : "dark",
+              isSel ? "is-selected" : "",
+              isLast(r, c) ? "is-last" : "",
+              tgt ? (p ? "is-capture" : "is-target") : "",
+            ].join(" ");
+            const label = squareName(r, c) + (p ? `, ${isWhite(p) ? "white" : "black"} ${PIECE_NAME[p.toLowerCase()]}` : "");
+            return (
+              <button key={r + "-" + c} type="button" className={cls} onClick={() => click(r, c)}
+                      aria-label={label} tabIndex={isWhite(p) || tgt ? 0 : -1}>
+                {p && (
+                  <span className={"piece " + (isWhite(p) ? "white" : "black")} aria-hidden="true">
+                    {PIECE_GLYPH[p.toLowerCase()] + "︎"}
+                  </span>
+                )}
+                {c === 0 && <span className="coord coord-rank" aria-hidden="true">{8 - r}</span>}
+                {r === 7 && <span className="coord coord-file" aria-hidden="true">{"abcdefgh"[c]}</span>}
+              </button>
+            );
+          })
+        )}
       </div>
 
       <div className="chess-side">
-        <div>
-          <div className="ply">Ply {moves.length}</div>
-          <div className="turn">
-            {thinking
-              ? <>Engine <em>thinking…</em></>
-              : turn === "w"
-                ? <>Your move <em>(white)</em></>
-                : <>Engine to <em>move</em></>}
-          </div>
+        <div className="chess-status">
+          <span className={"live-dot" + (thinking ? "" : " is-off")} aria-hidden="true" />
+          <span aria-live="polite">
+            {thinking ? "Engine is thinking" : turn === "w" ? "Your move. You play white." : "Engine to move"}
+          </span>
         </div>
-        <div className="moves">
-          {moves.length === 0
-            ? <span style={{color:"var(--fg-faint)"}}>your move…</span>
-            : moves.map(m => (
-                <div key={m.ply}>{m.ply}. {m.t === "w" ? "" : "… "}{m.n}</div>
+        <ol className="chess-moves num" aria-label="Moves">
+          {rows.length === 0
+            ? <li className="chess-moves-empty">Pick a white piece, then a highlighted square.</li>
+            : rows.map(([w, b], i) => (
+                <li key={i}>
+                  <span className="mv-n">{i + 1}.</span>
+                  <span>{w ? w.n : ""}</span>
+                  <span>{b ? b.n : ""}</span>
+                </li>
               ))}
-        </div>
+        </ol>
         <div className="chess-actions">
-          <button type="button" className="chess-reset" onClick={reset}>↻ Reset</button>
-          <button type="button" className="chess-reset" onClick={takeBack} disabled={thinking || history.length === 0}>↶ Take back</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={takeBack}
+                  disabled={thinking || history.length === 0}>Take back</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={reset}
+                  disabled={moves.length === 0}>New game</button>
         </div>
-        <a className="link-amber" href="https://www.chess.com/" target="_blank" rel="noreferrer" style={{borderBottom:0, fontFamily:"var(--font-sans)", fontSize:11, letterSpacing:"0.12em", textTransform:"uppercase", color:"var(--violet)"}}>
-          Real game on Chess.com →
-        </a>
       </div>
     </div>
   );
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   ChessDossier — live snapshot from the public Chess.com REST API.
-   Pulls /player, /player/stats, /player/is-online, and the latest
-   monthly archive to surface the most recent game. No auth needed.
+   Chess.com — official public API, callable from the browser.
+   One shared request set for the stats strip and the dossier.
    ───────────────────────────────────────────────────────────────── */
-const CHESS_USER = "urazalievf";
-
-function codeToFlag(cc) {
-  if (!cc || cc.length !== 2) return "";
-  return cc.toUpperCase().replace(/./g, c => String.fromCodePoint(127397 + c.charCodeAt(0)));
+const CHESS_USER = "betepcebep";   // Chess.com username
+let chessPromise = null;
+function loadChess() {
+  if (chessPromise) return chessPromise;
+  const base = `https://api.chess.com/pub/player/${CHESS_USER}`;
+  const json = (u) => fetch(u).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  chessPromise = Promise.all([json(base), json(`${base}/stats`), json(`${base}/games/archives`)])
+    .then(async ([profile, stats, arch]) => {
+      if (!profile) return null;   // unknown username: show nothing rather than dashes
+      let lastGame = null;
+      const urls = arch?.archives || [];
+      if (urls.length) {
+        const month = await json(urls[urls.length - 1]);
+        const g = month?.games?.[month.games.length - 1];
+        if (g) {
+          const meWhite = g.white?.username?.toLowerCase() === CHESS_USER.toLowerCase();
+          const mine = meWhite ? g.white : g.black;
+          const opp = meWhite ? g.black : g.white;
+          const draws = new Set(["agreed", "stalemate", "repetition", "insufficient", "50move", "timevsinsufficient"]);
+          lastGame = {
+            result: mine?.result === "win" ? "Won" : draws.has(mine?.result) ? "Drew" : "Lost",
+            opponent: opp?.username || "someone",
+            url: g.url, timeClass: g.time_class || "", endTime: g.end_time || null,
+          };
+        }
+      }
+      return {
+        url: profile.url || `https://www.chess.com/member/${CHESS_USER}`,
+        joined: profile.joined || null,
+        lastOnline: profile.last_online || null,
+        rapid: stats?.chess_rapid?.last?.rating ?? null,
+        blitz: stats?.chess_blitz?.last?.rating ?? null,
+        bullet: stats?.chess_bullet?.last?.rating ?? null,
+        puzzles: stats?.tactics?.highest?.rating ?? null,
+        lastGame,
+      };
+    });
+  return chessPromise;
+}
+function useChess() {
+  const [d, setD] = gUseState(null);
+  gUseEffect(() => { let live = true; loadChess().then(v => { if (live) setD(v); }); return () => { live = false; }; }, []);
+  return d;
 }
 
 function ChessDossier() {
-  const [data, setData] = gUseState({
-    online: null,
-    country: "",
-    joined: null,
-    rapid: null, blitz: null, bullet: null, puzzles: null,
-    lastGame: null,
-  });
-
-  gUseEffect(() => {
-    const base = `https://api.chess.com/pub/player/${CHESS_USER}`;
-
-    fetch(base).then(r => r.json()).then(p => {
-      const cc = p?.country ? p.country.split("/").pop() : "";
-      setData(d => ({ ...d, country: cc, joined: p?.joined || null }));
-    }).catch(() => {});
-
-    fetch(`${base}/stats`).then(r => r.json()).then(s => {
-      setData(d => ({
-        ...d,
-        rapid:   s?.chess_rapid?.last?.rating  ?? null,
-        blitz:   s?.chess_blitz?.last?.rating  ?? null,
-        bullet:  s?.chess_bullet?.last?.rating ?? null,
-        puzzles: s?.tactics?.highest?.rating   ?? null,
-      }));
-    }).catch(() => {});
-
-    fetch(`${base}/is-online`).then(r => r.json()).then(o => {
-      setData(d => ({ ...d, online: !!o?.online }));
-    }).catch(() => {});
-
-    fetch(`${base}/games/archives`).then(r => r.json()).then(a => {
-      const urls = a?.archives || [];
-      if (!urls.length) return null;
-      return fetch(urls[urls.length - 1]).then(r => r.json()).then(arch => {
-        const games = arch?.games || [];
-        if (!games.length) return;
-        const g = games[games.length - 1];
-        const meIsWhite = g?.white?.username?.toLowerCase() === CHESS_USER;
-        const mine = meIsWhite ? g.white : g.black;
-        const opp  = meIsWhite ? g.black : g.white;
-        const draws = new Set(["agreed","stalemate","repetition","insufficient","50move","timevsinsufficient"]);
-        const result = mine?.result === "win" ? "W" : draws.has(mine?.result) ? "D" : "L";
-        setData(d => ({
-          ...d,
-          lastGame: {
-            result,
-            opponent:  opp?.username || "—",
-            gameUrl:   g.url || null,
-            timeClass: g.time_class || "—",
-            endTime:   g.end_time || null,
-          },
-        }));
-      });
-    }).catch(() => {});
-  }, []);
-
+  const d = useChess();
+  if (!d) return null;   // loading, or the username isn't on Chess.com
+  const online = d.lastOnline && Date.now() / 1000 - d.lastOnline < 600;
   const stats = [
-    { key: "rapid",   lbl: "Rapid",   v: data.rapid   },
-    { key: "blitz",   lbl: "Blitz",   v: data.blitz   },
-    { key: "bullet",  lbl: "Bullet",  v: data.bullet  },
-    { key: "puzzles", lbl: "Puzzles", v: data.puzzles },
+    { key: "rapid", lbl: "Rapid", v: d.rapid },
+    { key: "blitz", lbl: "Blitz", v: d.blitz },
+    { key: "bullet", lbl: "Bullet", v: d.bullet },
+    { key: "puzzles", lbl: "Puzzles, best", v: d.puzzles },
   ];
-  const joinedYear = data.joined ? new Date(data.joined * 1000).getFullYear() : null;
-
+  const lg = d.lastGame;
   return (
-    <div className="chess-dossier glass">
-      <div className="cd-head">
-        <span className="cd-live">
-          <span className={"cd-dot " + (data.online ? "is-on" : "is-off")} />
-          {data.online === null ? "Chess.com" : data.online ? "Online now" : "Offline"}
+    <div className="dossier panel spot">
+      <div className="dossier-head">
+        <span className="dossier-who">
+          <span className={"live-dot" + (online ? "" : " is-off")} aria-hidden="true" />
+          <a className="link" href={d.url} target="_blank" rel="noreferrer">{CHESS_USER}</a>
+          <span className="meta">
+            {online ? "online now" : d.lastOnline ? `last online ${relativeTime(d.lastOnline)}` : "on Chess.com"}
+            {d.joined ? `, playing since ${new Date(d.joined * 1000).getFullYear()}` : ""}
+          </span>
         </span>
-        <span className="cd-id">
-          {data.country && <span className="cd-flag" aria-hidden="true">{codeToFlag(data.country)}</span>}
-          <a href={`https://www.chess.com/member/${CHESS_USER}`} target="_blank" rel="noreferrer">
-            {CHESS_USER}
+        {lg && (
+          <a className="dossier-last" href={lg.url || d.url} target="_blank" rel="noreferrer">
+            <span className={"result result--" + lg.result.toLowerCase()}>{lg.result}</span>
+            <span>vs {lg.opponent}</span>
+            <span className="meta">{[lg.timeClass, relativeTime(lg.endTime)].filter(Boolean).join(", ")}</span>
+            <Arrow dir="out" size={14} />
           </a>
-          {joinedYear && <span className="cd-since">· since {joinedYear}</span>}
-        </span>
-      </div>
-
-      <div className="cd-stats">
-        {stats.map(s => (
-          <div key={s.key} className="cd-stat">
-            <div className="cd-stat-lbl">{s.lbl}</div>
-            <div className="cd-stat-val">{s.v != null ? s.v : "—"}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="cd-last">
-        <span className="cd-last-lbl">Last game</span>
-        {data.lastGame ? (
-          <a className="cd-last-row" href={data.lastGame.gameUrl} target="_blank" rel="noreferrer">
-            <span className={"cd-result cd-r-" + data.lastGame.result}>{data.lastGame.result}</span>
-            <span className="cd-vs">vs</span>
-            <span className="cd-opp">{data.lastGame.opponent}</span>
-            <span className="cd-meta">{data.lastGame.timeClass} · {relativeTime(data.lastGame.endTime)}</span>
-            <span className="cd-arrow" aria-hidden="true">↗</span>
-          </a>
-        ) : (
-          <span className="cd-last-empty">—</span>
         )}
       </div>
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────
-   Guestbook — local-storage-backed
-   ───────────────────────────────────────────────────────────────── */
-const GB_KEY = "fu-guestbook-v1";
-const GB_SEED = [
-  { name: "Olivia", msg: "Came for the chess, stayed for the wine notes. The Saturday flight idea is good.", at: Date.now() - 86400000 * 2 },
-  { name: "Marco",  msg: "Antifragile re-read squad, keep going.",                              at: Date.now() - 86400000 * 5 },
-  { name: "Ana",    msg: "The orbs are perfect. Don't change them.",                            at: Date.now() - 86400000 * 9 },
-];
-
-function Guestbook() {
-  const [entries, setEntries] = gUseState(() => {
-    try {
-      const raw = localStorage.getItem(GB_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {}
-    return GB_SEED;
-  });
-  const [name, setName] = gUseState("");
-  const [msg, setMsg]   = gUseState("");
-
-  gUseEffect(() => {
-    try { localStorage.setItem(GB_KEY, JSON.stringify(entries)); } catch (e) {}
-  }, [entries]);
-
-  const submit = (e) => {
-    e.preventDefault();
-    const n = name.trim(), m = msg.trim();
-    if (!n || !m) return;
-    setEntries([{ name: n, msg: m, at: Date.now(), mine: true }, ...entries]);
-    setName(""); setMsg("");
-  };
-
-  const fmt = (at) => {
-    const diff = Date.now() - at;
-    const d = Math.floor(diff / 86400000);
-    if (d === 0) return "today";
-    if (d === 1) return "yesterday";
-    if (d < 7)  return d + "d ago";
-    return new Date(at).toLocaleDateString("en-US", { month: "short", day: "2-digit" });
-  };
-
-  return (
-    <div className="gb-wrap glass">
-      <div className="hero-stamp">
-        <span><span className="num">●</span> Guestbook</span>
-        <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>—— sign the wall</span>
-      </div>
-      <form className="gb-form" onSubmit={submit}>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name" maxLength={40} />
-        <input value={msg} onChange={e => setMsg(e.target.value)} placeholder="Leave a note…" maxLength={240} />
-        <button type="submit">Sign</button>
-      </form>
-      <div className="gb-list">
-        {entries.slice(0, 8).map((e, i) => (
-          <div key={i} className="gb-entry">
-            <span className={"who " + (e.mine ? "is-amber" : "")}>{e.name}{e.mine ? " (you)" : ""}</span>
-            <span className="msg">{e.msg}</span>
-            <span className="when">{fmt(e.at)}</span>
+      <dl className="dossier-stats">
+        {stats.map(s => (
+          <div key={s.key} className="dossier-stat">
+            <dt>{s.lbl}</dt>
+            <dd><Ticker value={s.v} /></dd>
           </div>
         ))}
-      </div>
+      </dl>
     </div>
   );
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   WineCard — fetches from wine.json (update that file when you open a bottle)
+   Goodreads — read from data/live.json, which the deploy builds from
+   Goodreads' official shelf widget every 6 hours (scripts/fetch-live.mjs).
+   Browsers can't load that widget themselves: Chrome blocks it.
+   ───────────────────────────────────────────────────────────────── */
+const GR_PROFILE = "https://www.goodreads.com/urazaliev_f";
+const shortTitle = (t) => t.split(":")[0].trim();
+let grPromise = null;
+function loadGoodreads() {
+  if (!grPromise) {
+    grPromise = fetch("data/live.json")
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        const g = d && d.goodreads;
+        if (!g || !g.ok) return null;
+        const fix = (b) => ({ ...b, title: shortTitle(b.title) });
+        return { reading: (g.reading || []).map(fix), read: (g.read || []).map(fix), readCount: g.readCount || null };
+      })
+      .catch(() => null);
+  }
+  return grPromise;
+}
+function useGoodreads() {
+  const [d, setD] = gUseState(null);
+  gUseEffect(() => { let live = true; loadGoodreads().then(v => { if (live) setD(v); }); return () => { live = false; }; }, []);
+  return d;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Stars — fractional rating, drawn.
+   ───────────────────────────────────────────────────────────────── */
+function Stars({ value = 0, size = 16 }) {
+  const pct = Math.max(0, Math.min(100, (value / 5) * 100));
+  const star = "M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.1l-3.9 2.2.9-4.3-3.3-3 4.4-.5z";
+  const row = (cls) => (
+    <span className={cls}>
+      {Array.from({ length: 5 }).map((_, i) => (
+        <svg key={i} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true"><path d={star} /></svg>
+      ))}
+    </span>
+  );
+  return (
+    <span className="stars" role="img" aria-label={`${value} out of 5`}>
+      {row("stars-base")}
+      <span className="stars-fill" style={{ width: pct + "%" }}>{row("stars-top")}</span>
+    </span>
+  );
+}
+
+const fmtDay = (iso) => iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+function useJson(url) {
+  const [d, setD] = gUseState(null);
+  gUseEffect(() => { fetch(url).then(r => r.json()).then(setD).catch(() => {}); }, [url]);
+  return d;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Last pour — latest Vivino rating and Untappd check-ins.
    ───────────────────────────────────────────────────────────────── */
 function WineCard() {
-  const [wine, setWine] = gUseState(null);
-  const [err, setErr] = gUseState(false);
-
-  gUseEffect(() => {
-    fetch("wine.json")
-      .then(r => r.json())
-      .then(d => setWine(d))
-      .catch(() => setErr(true));
-  }, []);
-
-  const w = wine || {
-    name: "Loading…", winery: "", vintage: "", region: "", country: "",
-    varietal: "", rating: 0, notes: "", tags: [], when: "", image: "",
-  };
-
-  const stars = w.rating > 0 ? "★".repeat(Math.floor(w.rating)) + (w.rating % 1 >= 0.5 ? "½" : "") + "☆".repeat(5 - Math.ceil(w.rating)) : "";
-  const regionLine = [w.winery, w.region, w.country].filter(Boolean).join(" · ");
-  const vintageLine = [w.varietal, w.vintage].filter(Boolean).join(" · ");
-
+  const w = useJson("wine.json");
+  if (!w) return <div className="pour panel is-loading" aria-hidden="true" />;
+  const title = [w.winery, w.name, w.vintage].filter(Boolean).join(" ");
   return (
-    <div className="wine-card glass">
-      <div className="wine-bottle" style={w.image ? {
-        backgroundImage: `url(${w.image})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        borderRadius: 8,
-        width: 80, height: 140,
-      } : undefined} />
-      <div>
-        <div className="w-meta">Vivino · {w.when || "most recent pour"}</div>
-        <div className="w-name"><em>{w.name}</em></div>
-        {regionLine && <div className="w-meta" style={{marginTop:4, color:"var(--lumen-2)"}}>{regionLine}</div>}
-        {vintageLine && <div className="w-meta" style={{marginTop:2, color:"var(--fg-muted)"}}>{vintageLine}</div>}
-        <div className="w-notes" style={{marginTop:8}}>{w.notes}</div>
-        {w.tags && w.tags.length > 0 && (
-          <div style={{display:"flex", gap:8, marginTop:10, flexWrap:"wrap"}}>
-            {w.tags.map((t,i) => (
-              <span key={i} className={"tag" + (i===1 ? " tag--amber" : "")}>{t}</span>
-            ))}
-          </div>
+    <a className="pour pour--wine panel spot" href={w.href} target="_blank" rel="noreferrer">
+      <div className="pour-label">
+        {w.image ? <img src={w.image} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null}
+      </div>
+      <div className="pour-body">
+        <p className="pour-src"><span className="pour-badge pour-badge--vivino" aria-hidden="true" />Vivino</p>
+        <h3>{title}</h3>
+        <p className="pour-where">{[w.region, w.country].filter(Boolean).join(", ")}</p>
+        <div className="pour-rating"><span className="num">{w.rating.toFixed(1)}</span><Stars value={w.rating} /></div>
+        {w.notes && <p className="pour-note">{w.notes}</p>}
+        <p className="meta">{[w.where, fmtDay(w.date)].filter(Boolean).join(", ")}</p>
+      </div>
+      {w.stats?.ratings && <span className="pour-count"><Ticker value={w.stats.ratings} /> wines rated</span>}
+    </a>
+  );
+}
+
+function BeerCard() {
+  const b = useJson("beer.json");
+  if (!b) return <div className="pour panel is-loading" aria-hidden="true" />;
+  const [latest, ...rest] = b.checkins || [];
+  if (!latest) return null;
+  return (
+    <a className="pour pour--beer panel spot" href={b.href} target="_blank" rel="noreferrer">
+      <div className="pour-glass" aria-hidden="true"><span className="foam" /><span className="bubbles"><i /><i /><i /><i /></span></div>
+      <div className="pour-body">
+        <p className="pour-src"><span className="pour-badge pour-badge--untappd" aria-hidden="true" />Untappd</p>
+        <h3>{latest.beer}</h3>
+        <p className="pour-where">{latest.brewery}, {latest.serving.toLowerCase()}</p>
+        <div className="pour-rating"><span className="num">{latest.rating.toFixed(1)}</span><Stars value={latest.rating} /></div>
+        <p className="meta">{[latest.venue, fmtDay(latest.date)].filter(Boolean).join(", ")}</p>
+        {rest.length > 0 && (
+          <ul className="pour-more">
+            {rest.map((c, i) => <li key={i}><span>{c.beer}</span><span className="meta">{c.brewery}</span><span className="num">{c.rating.toFixed(1)}</span></li>)}
+          </ul>
         )}
       </div>
-      {w.rating > 0 && (
-        <div className="w-rating">
-          <div className="w-stars">{"★".repeat(Math.floor(w.rating))}{"☆".repeat(5 - Math.floor(w.rating))}</div>
-          <div className="w-score">{Math.floor(w.rating)}.<em>{Math.round((w.rating % 1) * 10)}</em></div>
-          <div className="w-meta" style={{marginTop:6}}>my rating</div>
-        </div>
+      {b.stats?.checkins && <span className="pour-count"><Ticker value={b.stats.checkins} /> check-ins</span>}
+    </a>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Bookshelf — what's on the nightstand, live from Goodreads.
+   ───────────────────────────────────────────────────────────────── */
+const SHELF_SEED = [
+  { title: "Data Engineering with Apache Spark, Delta Lake, and Lakehouse", author: "Manoj Kukreja", cover: "", href: GR_PROFILE },
+  { title: "Hands-On Healthcare Data", author: "Andrew Nguyen", cover: "", href: GR_PROFILE },
+  { title: "The Art and Business of Online Writing", author: "Nicolas Cole", cover: "", href: GR_PROFILE },
+  { title: "Incerto", author: "Nassim Nicholas Taleb", cover: "", href: GR_PROFILE },
+];
+function Bookshelf() {
+  const gr = useGoodreads();
+  const books = (gr && gr.reading.length ? gr.reading : SHELF_SEED).slice(0, 4);
+  const lastRead = gr && gr.read.find(b => b.rating > 0);
+  return (
+    <div className="shelf panel spot">
+      <p className="meta">Currently reading</p>
+      <ul className="shelf-books" style={{ "--n": books.length }}>
+        {books.map((b, i) => (
+          <li key={b.title} style={{ "--i": i }}>
+            <a className="book" href={b.href} target="_blank" rel="noreferrer" title={`${b.title}, ${b.author}`}>
+              <span className="book-inner">
+                <span className={"book-cover" + (b.cover ? " has-img" : "")}
+                      style={b.cover ? { backgroundImage: `url(${b.cover})` } : undefined}>
+                  {!b.cover && <span className="book-title">{b.title}</span>}
+                </span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="shelf-board" aria-hidden="true" />
+      <div className="shelf-caption">
+        <p className="shelf-title">{books[0].title}</p>
+        <p className="meta">{books[0].author}{books.length > 1 ? `, and ${books.length - 1} more on the go` : ""}</p>
+      </div>
+      {lastRead && (
+        <p className="shelf-last">
+          Last finished: <a className="link" href={lastRead.href} target="_blank" rel="noreferrer">{lastRead.title}</a>
+          <Stars value={lastRead.rating} size={13} />
+        </p>
       )}
     </div>
   );
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   ReadingNow — small live card on home, cover pulled from Open Library
-   ───────────────────────────────────────────────────────────────── */
-const READING = {
-  title: "Antifragile",
-  subtitle: "third pass",
-  author: "Nassim Nicholas Taleb",
-  pages: 519,
-  pct: 63,
-  isbn: "9780812979688", // Open Library lookup key
-  letter: "A",            // fallback when no cover
-};
-
-function ReadingNow() {
-  const [coverUrl, setCoverUrl] = gUseState(null);
-  const [coverFailed, setCoverFailed] = gUseState(false);
-
-  gUseEffect(() => {
-    if (!READING.isbn) return;
-    // Open Library covers: ?default=false → 404s when no cover, so we can detect it
-    const url = `https://covers.openlibrary.org/b/isbn/${READING.isbn}-L.jpg?default=false`;
-    const img = new Image();
-    img.onload = () => {
-      // Open Library returns a 1x1 placeholder if size mismatch — guard against it
-      if (img.naturalWidth > 1) setCoverUrl(url);
-      else setCoverFailed(true);
-    };
-    img.onerror = () => setCoverFailed(true);
-    img.src = url;
-  }, []);
-
-  return (
-    <div className="read-now glass">
-      <div className="book-cover" style={coverUrl ? {
-        backgroundImage: `url(${coverUrl})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        color: "transparent",
-      } : undefined}>
-        {coverUrl ? "" : READING.letter}
-      </div>
-      <div>
-        <div className="r-title"><em>{READING.title}</em> · <span style={{color:"var(--lumen-2)"}}>{READING.subtitle}</span></div>
-        <div className="r-author">{READING.author} · {READING.pages} pp</div>
-        <div className="r-progress"><span style={{width: READING.pct + "%"}} /></div>
-      </div>
-      <div className="r-pct">{READING.pct}%</div>
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────
-   LiveCounters — fetches real data from public APIs.
-   Medium followers via RSS+Feedly, Goodreads via RSS,
-   Chess.com via public API, Last.fm scrobbles via API.
-   Falls back to seeded values while loading.
+   LiveCounters — four numbers from public sources.
    ───────────────────────────────────────────────────────────────── */
 function LiveCounters() {
-  const SEED = { medium: 2400, chess: 1450, goodreads: 143, lastfm: 0 };
-  const [vals, setVals] = gUseState(SEED);
-
+  const chess = useChess();
+  const gr = useGoodreads();
+  const [scrobbles, setScrobbles] = gUseState(null);
   gUseEffect(() => {
-    // Chess.com public API — no auth needed
-    fetch("https://api.chess.com/pub/player/urazalievf/stats")
+    fetch(`https://ws.audioscrobbler.com/2.0/?method=user.getinfo&user=${LASTFM_USER}&api_key=${LASTFM_API_KEY}&format=json`)
       .then(r => r.json())
-      .then(d => {
-        const rating = d?.chess_rapid?.last?.rating || d?.chess_blitz?.last?.rating;
-        if (rating) setVals(v => ({ ...v, chess: rating }));
-      }).catch(() => {});
-
-    // Last.fm total scrobbles
-    if (LASTFM_API_KEY) {
-      fetch(`https://ws.audioscrobbler.com/2.0/?method=user.getinfo&user=${LASTFM_USER}&api_key=${LASTFM_API_KEY}&format=json`)
-        .then(r => r.json())
-        .then(d => {
-          const count = parseInt(d?.user?.playcount, 10);
-          if (count) setVals(v => ({ ...v, lastfm: count }));
-        }).catch(() => {});
-    }
+      .then(d => { const n = parseInt(d?.user?.playcount, 10); if (n) setScrobbles(n); })
+      .catch(() => {});
   }, []);
 
   const counters = [
-    { key: "medium",    n: vals.medium,    suf: "", lbl: "followers on Medium" },
-    { key: "chess",     n: vals.chess,     suf: "", lbl: "rapid rating · chess.com" },
-    { key: "goodreads", n: vals.goodreads, suf: "", lbl: "books read · Goodreads" },
-    { key: "lastfm",    n: vals.lastfm,    suf: "", lbl: "tracks scrobbled · Last.fm" },
+    { key: "medium", n: 2400, lbl: "Followers on Medium", href: "https://medium.feruzurazaliev.com" },
+    chess && (chess.rapid || chess.blitz)
+      ? { key: "chess", n: chess.rapid || chess.blitz, lbl: chess.rapid ? "Rapid rating on Chess.com" : "Blitz rating on Chess.com", href: chess.url }
+      : { key: "github", n: null, lbl: "Contributions on GitHub this year", href: "https://github.com/urazalievf", gh: true },
+    { key: "goodreads", n: gr ? gr.readCount : null, lbl: "Books read, per Goodreads", href: GR_PROFILE },
+    { key: "lastfm", n: scrobbles, lbl: "Tracks scrobbled on Last.fm", href: `https://www.last.fm/user/${LASTFM_USER}` },
   ];
+  const [gh, setGh] = gUseState(null);
+  gUseEffect(() => {
+    if (!counters[1].gh) return;
+    fetch("https://github-contributions-api.jogruber.de/v4/urazalievf?y=last").then(r => r.json())
+      .then(d => setGh(d?.total?.lastYear ?? null)).catch(() => {});
+  }, [counters[1].gh]);
+  if (counters[1].gh) counters[1].n = gh;
 
   return (
-    <div className="counter-strip glass" style={{
-      display: "grid",
-      // minmax(0, 1fr) lets each cell shrink below its content min-width;
-      // without it the 28-56px display-font numbers expand the grid past
-      // the viewport on a 360px phone.
-      gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-      gap: "var(--s-4)",
-      padding: "var(--s-4)",
-      borderRadius: "var(--r-3)",
-      marginTop: "var(--s-5)",
-    }}>
-      {counters.map((c) => {
-        return (
-          <div key={c.key} style={{display: "flex", flexDirection: "column", gap: 4, alignItems: "center", textAlign: "center"}}>
-            <div style={{
-              fontFamily: "var(--font-sans)",
-              fontSize: "clamp(28px, 4vw, 56px)",
-              lineHeight: 1,
-              color: "var(--lumen)",
-              letterSpacing: "-0.03em",
-            }}>
-              <CountUp to={c.n} decimals={0} />
-            </div>
-            <div style={{
-              fontFamily: "var(--font-sans)",
-              fontSize: "var(--fs-mono-xs)",
-              letterSpacing: "var(--tr-mono-up)",
-              textTransform: "uppercase",
-              color: "var(--fg-muted)",
-            }}>{c.lbl}</div>
-          </div>
-        );
-      })}
-    </div>
+    <dl className="stats reveal">
+      {counters.map(c => (
+        <div key={c.key} className="stat">
+          <dt>{c.lbl}</dt>
+          <dd><a href={c.href} target="_blank" rel="noreferrer"><Ticker value={c.n} /></a></dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   WireGlobe — Dot-style globe using globe.gl points layer.
-   Land areas shown as glowing dots, ocean transparent.
-   Day/night terminator via dot color/opacity.
+   WireGlobe — dotted Earth with the line from Khiva to Chicago.
+   globe.gl (~1.8 MB) is fetched after the page has painted, then the
+   globe fades in. Rendering pauses whenever the globe is off screen.
    ───────────────────────────────────────────────────────────────── */
+const GLOBE_SRC = "https://cdn.jsdelivr.net/npm/globe.gl@2.45.1/dist/globe.gl.min.js";
+const PLACES = [
+  { name: "Khiva",   lat: 41.378, lng: 60.364 },
+  { name: "Chicago", lat: 41.878, lng: -87.630 },
+];
+let globeLibPromise = null;
+function loadGlobeLib() {
+  if (window.Globe) return Promise.resolve(window.Globe);
+  if (!globeLibPromise) {
+    globeLibPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = GLOBE_SRC;
+      s.async = true;
+      s.onload = () => (window.Globe ? resolve(window.Globe) : reject(new Error("globe.gl missing")));
+      s.onerror = () => { globeLibPromise = null; reject(new Error("globe.gl failed to load")); };
+      document.head.appendChild(s);
+    });
+  }
+  return globeLibPromise;
+}
+
 function WireGlobe({ size = 420 }) {
+  const wrapRef  = gUseRef(null);
   const mountRef = gUseRef(null);
   const globeRef = gUseRef(null);
-  const [hud, setHud] = gUseState({ lat: null, lon: null, utc: "", city: "", localTime: "" });
+  const pinsRef = gUseRef(null);
+  const [ready, setReady] = gUseState(false);
+  const [failed, setFailed] = gUseState(false);
   const [locState, setLocState] = gUseState("idle");
+  const [visitor, setVisitor] = gUseState(null);
+  const inView = useInView(wrapRef, "0px");
 
   gUseEffect(() => {
+    let cancelled = false;
+    let globe = null;
     const el = mountRef.current;
-    if (!el || !window.Globe) return;
+    if (!el) return;
 
-    const now = new Date();
-    const utcH = now.getUTCHours() + now.getUTCMinutes()/60;
-    const initLng = (utcH / 24 - 0.5) * 360;
-
-    function sunDir() {
-      const n = new Date();
-      const h = n.getUTCHours() + n.getUTCMinutes()/60 + n.getUTCSeconds()/3600;
-      const lng = (h / 24 - 0.5) * 360;
-      const doy = Math.floor((Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate())
-                 - Date.UTC(n.getUTCFullYear(),0,0)) / 86400000);
-      const lat = 23.44 * Math.sin(2*Math.PI*(doy-81)/365);
-      return { lat, lng };
-    }
-
-    function dotColor(d) {
-      // Stable hash on lat/lng so the same point always gets the same color.
-      // ~8% amber + ~8% bright violet accents over a near-white base reads
-      // as a luminous, varied surface rather than a flat dot pattern.
-      const h = Math.abs(((d.lat * 73 + d.lng * 37) | 0)) % 100;
-      if (h < 8)  return 'rgba(255,215,150,1)';   // amber accent (brighter)
-      if (h < 16) return 'rgba(195,170,255,1)';   // bright violet accent
-      return 'rgba(250,248,255,1)';               // base near-white
-    }
-    function dotRadius(d) {
-      // Tiny per-dot variation so the surface doesn't read as a uniform grid.
-      const h = Math.abs(((d.lat * 31 + d.lng * 17) | 0)) % 100;
-      return 0.50 + (h % 25) * 0.008;             // 0.50 – 0.70
-    }
-
-    const globe = Globe({ animateIn: false })(el);
-
-    // Dark globe surface so back of globe is opaque, not transparent
-    globe.globeMaterial({
-      color: '#0a0f1a',
-      transparent: false,
-    });
-    globe
-      .width(size).height(size)
-      .backgroundColor('rgba(0,0,0,0)')
-      .showGlobe(true)
-      .globeImageUrl('')
-      .showAtmosphere(true)
-      .atmosphereColor('rgba(120,150,220,0.35)')
-      .atmosphereAltitude(0.08)
-      .pointOfView({ lat: 10, lng: -80, altitude: 1.55 }, 0); // start on Americas
-
-    // Set dark globe surface color after init
-    setTimeout(() => {
-      if (globe.scene) {
-        globe.scene().traverse(obj => {
-          if (obj.isMesh && obj.material && !obj.material.map) {
-            obj.material.color = { r: 0.04, g: 0.06, b: 0.10 };
-          }
-        });
-      }
-    }, 500);
-
-    // Load land dots and render
-    fetch('land_dots.json').then(r => r.json()).then(dots => {
+    const start = () => loadGlobeLib().then(Globe => {
+      if (cancelled) return;
+      globe = Globe({ animateIn: false, rendererConfig: { antialias: true, alpha: true, powerPreference: "low-power" } })(el);
       globe
-        .pointsData(dots)
-        .pointLat('lat')
-        .pointLng('lng')
-        .pointColor(dotColor)
-        .pointAltitude(0.005)   // slightly elevated so dots sit ON the surface
-        .pointRadius(dotRadius)
-        .pointsMerge(false);
-    });
+        .width(size).height(size)
+        .backgroundColor("rgba(0,0,0,0)")
+        .showGlobe(true)
+        .globeImageUrl(null)
+        .showAtmosphere(true)
+        .atmosphereColor("#4cc3b3")
+        .atmosphereAltitude(0.13)
+        .pointOfView({ lat: 52, lng: -14, altitude: 1.9 }, 0);
 
-    if (globe.controls && globe.controls()) {
-      globe.controls().autoRotate = true;
-      globe.controls().autoRotateSpeed = 0.4;
-      globe.controls().enableZoom = false;
-    }
+      const mat = globe.globeMaterial && globe.globeMaterial();
+      if (mat && mat.color) { mat.color.set("#10141b"); }
 
-    const n0 = new Date();
-    setHud(h => ({ ...h, utc: n0.getUTCHours().toString().padStart(2,"0")+":"+n0.getUTCMinutes().toString().padStart(2,"0") }));
-    const hudInt = setInterval(() => {
-      const n = new Date();
-      setHud(h => ({ ...h, utc: n.getUTCHours().toString().padStart(2,"0")+":"+n.getUTCMinutes().toString().padStart(2,"0") }));
-    }, 30000);
+      // Land: ~11,000 evenly spaced dots sampled from real country outlines
+      // (Natural Earth 1:110m), drawn as one particle cloud: one draw call.
+      fetch("land_dots.json").then(r => r.json()).then(dots => {
+        if (cancelled) return;
+        globe
+          .particlesData([dots])
+          .particleLat(p => p[0])
+          .particleLng(p => p[1])
+          .particleAltitude(0.004)
+          .particlesSize(Math.max(1.6, size / 230))
+          .particlesSizeAttenuation(false)
+          .particlesColor(() => "rgba(196, 204, 214, 0.78)");
+        setReady(true);
+      }).catch(() => setReady(true));
 
-    globeRef.current = globe;
-    return () => { clearInterval(hudInt); };
+      // Khiva to Chicago: two pins and the line between them.
+      const [a, b] = PLACES;
+      globe
+        .arcsData([{ startLat: a.lat, startLng: a.lng, endLat: b.lat, endLng: b.lng }])
+        .arcColor(() => ["rgba(76,195,179,0.12)", "rgba(125,216,203,1)"])
+        .arcAltitudeAutoScale(0.42)
+        .arcStroke(0.6)
+        .arcDashLength(0.5)
+        .arcDashGap(0.12)
+        .arcDashInitialGap(1)
+        .arcDashAnimateTime(prefersReducedMotion() ? 0 : 4200);
+      const pins = (list) => globe
+        .pointsData(list)
+        .pointLat("lat").pointLng("lng")
+        .pointColor((d) => d.color || "#7dd8cb")
+        .pointAltitude(0.012)
+        .pointRadius(0.62)
+        .pointResolution(16);
+      pins(PLACES);
+      pinsRef.current = pins;
+
+      const controls = globe.controls && globe.controls();
+      if (controls) {
+        controls.autoRotate = !prefersReducedMotion();
+        controls.autoRotateSpeed = 0.35;
+        controls.enableZoom = false;
+        controls.enablePan = false;
+      }
+      globeRef.current = globe;
+    }).catch(() => { if (!cancelled) setFailed(true); });
+
+    // Let the page paint and settle before pulling 1.8 MB of WebGL.
+    const idle = window.requestIdleCallback
+      ? window.requestIdleCallback(start, { timeout: 1200 })
+      : setTimeout(start, 300);
+
+    return () => {
+      cancelled = true;
+      if (window.cancelIdleCallback && typeof idle === "number") window.cancelIdleCallback(idle);
+      clearTimeout(idle);
+      if (globe) {
+        try { globe.pauseAnimation(); } catch (e) {}
+        try { globe._destructor && globe._destructor(); } catch (e) {}
+      }
+      if (el) el.replaceChildren();
+      globeRef.current = null;
+    };
   }, [size]);
 
+  // No frames while nobody can see it.
+  gUseEffect(() => {
+    const g = globeRef.current;
+    if (!g || !ready) return;
+    try { inView ? g.resumeAnimation() : g.pauseAnimation(); } catch (e) {}
+  }, [inView, ready]);
+
   const locate = () => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) { setLocState("denied"); return; }
     setLocState("locating");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const { latitude: lat, longitude: lon } = pos.coords;
+        const { latitude: lat, longitude: lng } = pos.coords;
         setLocState("located");
         const g = globeRef.current;
         if (g) {
-          if (g.controls && g.controls()) g.controls().autoRotate = false;
-          g.pointOfView({ lat, lng: lon, altitude: 1.8 }, 1000);
-          // Add pin as a ring/label
-          g.ringsData([{ lat, lng: lon }])
-           .ringLat('lat').ringLng('lng')
-           .ringColor(() => 'rgba(255,180,50,0.9)')
-           .ringMaxRadius(3).ringPropagationSpeed(2).ringRepeatPeriod(800);
+          const controls = g.controls && g.controls();
+          if (controls) controls.autoRotate = false;
+          g.pointOfView({ lat, lng, altitude: 1.9 }, prefersReducedMotion() ? 0 : 1200);
+          if (pinsRef.current) pinsRef.current([...PLACES, { name: "You", lat, lng, color: "#ffb454" }]);
         }
-        setHud(h => ({ ...h, lat, lon }));
-        fetch("https://nominatim.openstreetmap.org/reverse?lat="+lat+"&lon="+lon+"&format=json")
-          .then(r => r.json()).then(data => {
+        fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`)
+          .then(r => r.json())
+          .then(data => {
             const addr = data.address || {};
             const city = addr.city || addr.town || addr.village || addr.county || "";
             const stateCode = addr["ISO3166-2-lvl4"] ? addr["ISO3166-2-lvl4"].split("-")[1] : "";
             const region = addr.country_code === "us" ? stateCode : (addr.country || "");
-            const label = [city, region].filter(Boolean).join(", ");
-            if (label) setHud(h => ({ ...h, city: label }));
-            fetch("https://timeapi.io/api/timezone/coordinate?latitude="+lat+"&longitude="+lon)
-              .then(r2 => r2.json()).then(tz => {
-                if (tz && tz.timeZone) {
-                  const localTime = new Date().toLocaleTimeString("en-US", { hour:"2-digit", minute:"2-digit", hour12:false, timeZone:tz.timeZone });
-                  setHud(h => ({ ...h, localTime }));
-                  window.dispatchEvent(new CustomEvent("user-located", { detail: { lat, lon, city: label, timeZone: tz.timeZone } }));
-                }
-              }).catch(() => {});
-          }).catch(() => {});
+            setVisitor([city, region].filter(Boolean).join(", ") || "your spot");
+          })
+          .catch(() => setVisitor("your spot"));
       },
-      () => setLocState("denied")
+      () => setLocState("denied"),
+      { timeout: 10000 }
     );
   };
 
-  const locLabel = { idle: "locate me", locating: "…", located: "located", denied: "denied" }[locState];
-  const locColor = locState === "located" ? "rgba(255,180,84,1)" : locState === "denied" ? "rgba(255,80,80,0.9)" : "rgba(139,92,255,0.9)";
+  const locLabel = {
+    idle: "Locate me",
+    locating: "Locating",
+    located: visitor || "Located",
+    denied: "Location off",
+  }[locState];
+  const utc = formatClock(new Date(), "UTC");
 
   return (
-    <div className="wire-globe" style={{ width:size, height:size }}>
-      <div ref={mountRef} className="wire-globe-mount" style={{ width:size, height:size }} />
-      <div className="wire-globe-hud">
-        {hud.city && <span className="wg-hud-city">{hud.city}</span>}
-        {hud.lat != null && <>
-          <span>Lat <em>{hud.lat.toFixed(2)}°</em></span>
-          <span>Lon <em>{hud.lon.toFixed(2)}°</em></span>
-        </>}
-        {hud.localTime
-          ? <span>Local <em>{hud.localTime}</em></span>
-          : <span>UTC <em>{hud.utc}</em></span>}
+    <figure className={"globe" + (ready ? " is-ready" : "") + (failed ? " is-failed" : "")} ref={wrapRef}>
+      <div className="globe-stage" style={{ width: size, height: size }}>
+        <div ref={mountRef} className="globe-mount" style={{ width: size, height: size }} />
+        <figcaption className="globe-hud">
+          <button type="button" className="globe-locate" onClick={locate}
+                  disabled={locState === "locating" || locState === "located"}>
+            <span className={"live-dot" + (locState === "located" ? "" : " is-off")} aria-hidden="true" />
+            {locLabel}
+          </button>
+          <span className="globe-utc num">UTC {utc}</span>
+        </figcaption>
       </div>
-      <button
-        type="button"
-        className="wire-globe-locate"
-        onClick={locate}
-        disabled={locState==="locating"||locState==="located"}
-        style={{ color: locColor, borderColor: locColor }}
-      >
-        {locLabel}
-      </button>
-    </div>
+    </figure>
   );
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   GoodreadsQuote — rotates through hardcoded liked quotes.
+   GoodreadsQuote — a liked quote, one at a time.
    ───────────────────────────────────────────────────────────────── */
 const TALEB_QUOTES = [
-  { text: "The three most harmful addictions are heroin, carbohydrates, and a monthly salary.", attrib: "Nassim Nicholas Taleb" },
-  { text: "Missing a train is only painful if you run after it! Likewise, not matching the idea of success others expect from you is only painful if that's what you are seeking.", attrib: "Nassim Nicholas Taleb" },
-  { text: "Charm is the ability to insult people without offending them; nerdiness the reverse.", attrib: "Nassim Nicholas Taleb" },
-  { text: "Half of the people lie with their lips; the other half with their tears.", attrib: "Nassim Nicholas Taleb" },
-  { text: "What I learned on my own I still remember.", attrib: "Nassim Nicholas Taleb" },
-  { text: "You may never know what type of person someone is unless they are given opportunities to violate moral or ethical codes.", attrib: "Nassim Nicholas Taleb" },
-  { text: "Remember that you are a Black Swan.", attrib: "Nassim Nicholas Taleb" },
-  { text: "The difference between technology and slavery is that slaves are fully aware that they are not free.", attrib: "Nassim Nicholas Taleb" },
+  "The three most harmful addictions are heroin, carbohydrates, and a monthly salary.",
+  "Missing a train is only painful if you run after it! Likewise, not matching the idea of success others expect from you is only painful if that's what you are seeking.",
+  "Charm is the ability to insult people without offending them; nerdiness the reverse.",
+  "Half of the people lie with their lips; the other half with their tears.",
+  "What I learned on my own I still remember.",
+  "You may never know what type of person someone is unless they are given opportunities to violate moral or ethical codes.",
+  "Remember that you are a Black Swan.",
+  "The difference between technology and slavery is that slaves are fully aware that they are not free.",
 ];
 
-function GoodreadsQuote({ num = "004", user = "urazaliev_f" }) {
+function GoodreadsQuote({ user = "urazaliev_f" }) {
   const [idx, setIdx] = gUseState(() => Math.floor(Math.random() * TALEB_QUOTES.length));
-
-  const q = TALEB_QUOTES[idx];
-  const cycle = () => setIdx(i => (i + 1) % TALEB_QUOTES.length);
-
+  const next = () => setIdx(i => (i + 1) % TALEB_QUOTES.length);
   return (
-    <div className="bio-quote glass glass--violet">
-      <div className="hero-stamp" style={{ marginBottom: 16 }}>
-        <span><span className="num">{num}</span> / Liked quotes</span>
-        <a
-          href={`https://www.goodreads.com/${user}`}
-          target="_blank"
-          rel="noreferrer"
-          style={{marginLeft: 'auto', color: 'var(--fg-faint)', borderBottom: 0, fontFamily: 'var(--font-sans)', fontSize: 11, letterSpacing: 'var(--tr-mono-up)', textTransform: 'uppercase'}}
-        >—— {idx + 1} / {TALEB_QUOTES.length} · Goodreads ↗</a>
-      </div>
-      <p className="pull-quote">{q.text}</p>
-      <div style={{display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:12, marginTop:16}}>
-        <div className="attrib">— {q.attrib}</div>
-        <button
-          type="button"
-          onClick={cycle}
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "var(--fs-mono-xs)",
-            letterSpacing: "var(--tr-mono-up)",
-            textTransform: "uppercase",
-            background: "transparent",
-            border: "1px solid var(--hairline-strong)",
-            color: "var(--lumen-2)",
-            padding: "7px 14px",
-            borderRadius: "var(--r-pill)",
-            cursor: "pointer",
-            transition: "all var(--dur-quick) var(--ease-out)",
-            flexShrink: 0,
-          }}
-          onMouseOver={e => { e.currentTarget.style.borderColor = "var(--amber)"; e.currentTarget.style.color = "var(--amber)"; }}
-          onMouseOut={e => { e.currentTarget.style.borderColor = "var(--hairline-strong)"; e.currentTarget.style.color = "var(--lumen-2)"; }}
-        >
-          Next →
-        </button>
-      </div>
-    </div>
+    <figure className="quote">
+      <blockquote key={idx} className="quote-text">
+        <p>{TALEB_QUOTES[idx]}</p>
+      </blockquote>
+      <figcaption className="quote-foot">
+        <span className="quote-attrib">Nassim Nicholas Taleb</span>
+        <span className="quote-actions">
+          <span className="meta num">{idx + 1} of {TALEB_QUOTES.length}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={next}>Next quote</button>
+          <a className="btn btn-ghost btn-sm" href={`https://www.goodreads.com/${user}`} target="_blank" rel="noreferrer">
+            Goodreads <Arrow dir="out" size={14} />
+          </a>
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   GitHubContributions — heat-map of daily contributions for the last
-   rolling year. Pulled from a CORS-friendly proxy of GitHub's
-   contribution graph (jogruber). Fails silent if the proxy is down.
+   GitHubContributions — last year of daily contributions.
    ───────────────────────────────────────────────────────────────── */
 function GitHubContributions({ user = "urazalievf" }) {
   const [data, setData] = gUseState(null);
@@ -1394,38 +1016,34 @@ function GitHubContributions({ user = "urazalievf" }) {
     const ctrl = new AbortController();
     fetch(`https://github-contributions-api.jogruber.de/v4/${user}?y=last`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad response"))))
-      .then((d) => {
-        if (d && Array.isArray(d.contributions)) setData(d);
-        else setFailed(true);
-      })
+      .then((d) => { if (d && Array.isArray(d.contributions)) setData(d); else setFailed(true); })
       .catch((e) => { if (e?.name !== "AbortError") setFailed(true); });
     return () => ctrl.abort();
   }, [user]);
 
   if (failed) return null;
 
-  // Bucket contributions into Sun-Sat week columns, padding the first
-  // column so day-of-week rows line up.
   const days = data?.contributions ?? [];
   let weeks = [];
   if (days.length) {
-    const firstDate = new Date(days[0].date + "T00:00:00Z");
-    const lead = firstDate.getUTCDay();
+    const lead = new Date(days[0].date + "T00:00:00Z").getUTCDay();
     const padded = [...Array.from({ length: lead }, () => null), ...days];
     for (let i = 0; i < padded.length; i += 7) weeks.push(padded.slice(i, i + 7));
   }
   while (weeks.length < 53) weeks.push([]);
   weeks = weeks.slice(-53);
 
-  // Month labels — emit a label the first week we see a new month.
   let lastMonth = -1;
-  const monthLabels = weeks.map((week) => {
+  let lastLabelAt = -10;
+  const monthLabels = weeks.map((week, wi) => {
     const firstDay = week.find(Boolean);
     if (!firstDay) return "";
     const d = new Date(firstDay.date + "T00:00:00Z");
     const m = d.getUTCMonth();
     if (m === lastMonth) return "";
     lastMonth = m;
+    if (wi - lastLabelAt < 3) return "";
+    lastLabelAt = wi;
     return d.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   });
 
@@ -1433,44 +1051,34 @@ function GitHubContributions({ user = "urazalievf" }) {
   const loading = !data;
 
   return (
-    <div className="gh-contrib glass">
-      <div className="gh-head">
-        <span className="gh-total">
-          {loading ? "Loading contributions…" : `${total.toLocaleString()} contributions in the last year`}
-        </span>
-        <a className="gh-link" href={`https://github.com/${user}`} target="_blank" rel="noreferrer">
-          @{user} ↗
-        </a>
-      </div>
-      <div className="gh-grid-wrap">
-        <div className="gh-months" aria-hidden="true">
-          {monthLabels.map((m, i) => (
-            <span key={i} className="gh-month">{m}</span>
-          ))}
-        </div>
-        <div className="gh-grid" role="img" aria-label={loading ? "Loading GitHub contributions" : `${total} GitHub contributions in the last year`}>
-          {weeks.flatMap((week, wi) =>
-            Array.from({ length: 7 }).map((_, di) => {
-              const day = week[di];
-              const key = `${wi}-${di}`;
-              if (!day) return <span key={key} className="gh-cell gh-cell--empty" />;
-              return (
-                <span
-                  key={key}
-                  className="gh-cell"
-                  data-level={day.level}
-                  title={`${day.count} contribution${day.count === 1 ? "" : "s"} on ${day.date}`}
-                />
-              );
-            })
-          )}
+    <div className="gh panel">
+      <p className="gh-total">
+        {loading ? "Loading contributions" : <><span className="num">{total.toLocaleString("en-US")}</span> contributions in the last year</>}
+      </p>
+      <div className="gh-scroll">
+        <div className="gh-grid-wrap">
+          <div className="gh-months" aria-hidden="true">
+            {monthLabels.map((m, i) => <span key={i}>{m}</span>)}
+          </div>
+          <div className={"gh-grid" + (loading ? " is-loading" : "")} role="img"
+               aria-label={loading ? "Loading GitHub contributions" : `${total} GitHub contributions in the last year`}>
+            {weeks.flatMap((week, wi) =>
+              Array.from({ length: 7 }).map((_, di) => {
+                const day = week[di];
+                const key = `${wi}-${di}`;
+                if (!day) return <span key={key} className="gh-cell is-empty" />;
+                return (
+                  <span key={key} className="gh-cell" data-level={day.level}
+                        title={`${day.count} contribution${day.count === 1 ? "" : "s"} on ${day.date}`} />
+                );
+              })
+            )}
+          </div>
         </div>
       </div>
-      <div className="gh-legend">
+      <div className="gh-legend meta" aria-hidden="true">
         <span>Less</span>
-        {[0, 1, 2, 3, 4].map((l) => (
-          <span key={l} className="gh-cell" data-level={l} />
-        ))}
+        {[0, 1, 2, 3, 4].map((l) => <span key={l} className="gh-cell" data-level={l} />)}
         <span>More</span>
       </div>
     </div>
@@ -1478,5 +1086,6 @@ function GitHubContributions({ user = "urazalievf" }) {
 }
 
 Object.assign(window, {
-  OrbField, StatusBar, CountUp, ListeningCarousel, ChessBoard, Guestbook, WineCard, ReadingNow, WireGlobe, GoodreadsQuote, LiveCounters, GitHubContributions,
+  ListeningCarousel, ChessBoard, ChessDossier, WineCard, BeerCard, Bookshelf,
+  LiveCounters, WireGlobe, GoodreadsQuote, GitHubContributions,
 });

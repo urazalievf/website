@@ -19,7 +19,7 @@ const read = (p) => readFileSync(resolve(root, p), "utf8");
 // inside /* ... */ blocks.
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
-const PAGE_CSS = ["home.css", "projects.css", "writing.css", "rewards.css", "bio.css"];
+const PAGE_CSS = ["home.css", "projects.css", "writing.css", "rewards.css", "pay.css"];
 
 // Canonical breakpoints — see DESIGN.md. 560 and 900 are grandfathered
 // from pre-PR-#76 code; new media queries should pick from the primary

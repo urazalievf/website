@@ -7,20 +7,25 @@ const PAGES = [
   { path: "/projects.html", name: "projects" },
   { path: "/writing.html",  name: "writing" },
   { path: "/rewards.html",  name: "rewards" },
+  { path: "/rewards-cards.html",   name: "rewards-cards" },
+  { path: "/rewards-banking.html", name: "rewards-banking" },
+  { path: "/rewards-coupons.html", name: "rewards-coupons" },
+  { path: "/pay.html",             name: "pay" },
   { path: "/bio.html",      name: "bio" },
 ];
 
-// Wait for the React-via-Babel boot to settle. Babel-standalone evaluates
-// JSX at runtime, so the DOM is empty until #root mounts content. We
-// wait on .container (the <main> wrapper present on every page) rather
-// than `#root > *` because the first React-rendered child can be the
-// .orb-field, which is display:none on phones — Playwright's default
-// state: 'visible' would wait forever on a hidden element.
+// Wait for React to mount. Pages render synchronously once their scripts
+// run, so main.container (present on every page) is the signal.
 async function waitForApp(page) {
   await page.waitForSelector("main.container", { timeout: 15_000 });
-  // Give Babel one more frame to settle any synchronous layout effects.
+  // One more frame for layout effects (globe sizing, fonts).
   await page.waitForTimeout(150);
 }
+
+// Test visits must not show up in the site's analytics.
+test.beforeEach(async ({ page }) => {
+  await page.route(/googletagmanager\.com|google-analytics\.com/, (route) => route.abort());
+});
 
 for (const p of PAGES) {
   test.describe(p.name, () => {

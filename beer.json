@@ -1,0 +1,10 @@
+{
+  "_note": "Latest Untappd check-ins. Update after a check-in: https://untappd.com/user/urazaliev_f",
+  "stats": { "checkins": 39, "unique": 35, "badges": 77 },
+  "checkins": [
+    { "beer": "Dead Guy Pilsner", "brewery": "Rogue Ales", "rating": 4.5, "serving": "Draft", "venue": "Guitars & Growlers, Flower Mound", "date": "2025-06-13" },
+    { "beer": "Cass Fresh", "brewery": "Oriental Brewery", "rating": 4.0, "serving": "Bottle", "venue": "Shabu-Yo", "date": "2025-01-11" },
+    { "beer": "Pinky Sweater", "brewery": "Sketchbook Brewing Co.", "rating": 4.5, "serving": "Can", "venue": "At home", "date": "2025-01-11" }
+  ],
+  "href": "https://untappd.com/user/urazaliev_f"
+}

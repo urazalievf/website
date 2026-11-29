@@ -1,7 +1,7 @@
-/* global React, ReactDOM, SiteNav, SiteFooter, OrbField, StatusBar, CountUp, ListeningCarousel, Guestbook, ReadingNow, ChessBoard, ChessDossier, WineCard, WireGlobe, GoodreadsQuote, LiveCounters, GitHubContributions */
+/* global React, SiteNav, SiteFooter, mountApp, Arrow, SectionHead, SplitText, FlipWords, reducedMotion, useClock, useChicagoWeather, formatClock, LiveCounters, WireGlobe, GoodreadsQuote, Bookshelf, GitHubContributions, ListeningCarousel, ChessDossier, ChessBoard, WineCard, BeerCard */
 const { useEffect: hUseEffect, useState: hUseState } = React;
 
-/* ── Inline brand glyphs for the profiles strip ─────────────────────── */
+/* ── Brand glyphs for the profiles list ─────────────────────────────── */
 const ProfileIcon = ({ name }) => {
   const common = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "currentColor", stroke: "none" };
   switch (name) {
@@ -21,46 +21,6 @@ const ProfileIcon = ({ name }) => {
   }
 };
 
-/* ── Larger brand glyphs for the off-grid logbook tiles ─────────────── */
-const BrandGlyph = ({ brand }) => {
-  if (brand === "chess") {
-    // Cburnett chess-knight silhouette — the standard SVG used on
-    // Wikipedia, lichess, and most public-domain chess sets.
-    return (
-      <svg width="56" height="56" viewBox="0 0 45 45" aria-hidden="true">
-        <path d="M 22 10 C 32.5 11 38.5 18 38 39 L 15 39 C 15 30 25 32.5 23 18" fill="currentColor"/>
-        <path d="M 24 18 C 24.38 20.91 18.45 25.37 16 27 C 13 29 13.18 31.34 11 31 C 9.96 30.06 12.41 27.96 11 28 C 10 28 11.19 29.23 10 30 C 9 30 6 31 6 26 C 6 24 12 14 12 14 C 12 14 13.89 12.1 14 10.5 C 13.27 9.51 13.5 8.5 13.5 7.5 C 14.5 5.5 16.5 4.5 16.5 4.5 L 18 6.5 L 21 5.5 L 22.5 5.5 Z" fill="currentColor"/>
-        <circle cx="9.5" cy="25.5" r="0.7" fill="rgba(0,0,0,0.85)"/>
-        <ellipse cx="14" cy="15.5" rx="0.5" ry="1.5" transform="rotate(30 14 15.5)" fill="rgba(0,0,0,0.85)"/>
-      </svg>
-    );
-  }
-  if (brand === "vivino") {
-    return (
-      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
-        <path d="M18 11h20v8c0 5.5-4.5 10-10 10s-10-4.5-10-10v-8z" fill="currentColor"/>
-        <path d="M22 11l6 12 6-12" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
-        <path d="M28 29v12M22 41h12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/>
-      </svg>
-    );
-  }
-  if (brand === "untappd") {
-    return (
-      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
-        <g transform="translate(28 28)">
-          {Array.from({length:20}).map((_,i)=>(
-            <rect key={i} x="-2" y="-22" width="4" height="6" rx="1" fill="currentColor" transform={`rotate(${i*18})`}/>
-          ))}
-          <circle r="16" fill="currentColor"/>
-          <path d="M-8 -2 q4 -6 8 0 t8 0" stroke="#0e0e10" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
-          <path d="M-8 4 q4 -6 8 0 t8 0" stroke="#0e0e10" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
-        </g>
-      </svg>
-    );
-  }
-  return null;
-};
-
 const SOCIALS = [
   { name: "LinkedIn",  cls: "s-linkedin",  href: "https://www.linkedin.com/in/urazalievf/" },
   { name: "X",         cls: "s-x",         href: "https://www.x.com/urazaliev_f" },
@@ -70,27 +30,139 @@ const SOCIALS = [
   { name: "Last.fm",   cls: "s-lastfm",    href: "https://www.last.fm/user/urazaliev_f" },
 ];
 
-const OFFGRID = [
-  { num: "01", brand: "chess",   name: "Chess.com", desc: "Slow rapid games, mostly e4 weeks. Send a challenge.", cta: "Play",   href: "https://www.chess.com/" },
-  { num: "02", brand: "vivino",  name: "Vivino",    desc: "Wine notes, no agenda. Reds mostly, the occasional impulse Burgundy.", cta: "Follow", href: "https://www.vivino.com/users/urazaliev_f" },
-  { num: "03", brand: "untappd", name: "Untappd",   desc: "Belgian abbey ales, Czech lagers, whatever the bar pours.", cta: "Follow", href: "https://untappd.com/user/urazaliev_f" },
+/* The original socials strip: brand-colored marks in one glass card.
+   On a mouse the mark under the cursor grows a little (its neighbors
+   barely), and its name appears above it. */
+function SocialDock() {
+  const ref = React.useRef(null);
+  hUseEffect(() => {
+    const el = ref.current;
+    if (!el || reducedMotion() || !(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches)) return;
+    const items = Array.from(el.querySelectorAll(".social-tile"));
+    let centers = [], frame = 0, x = null;
+    // Scaling is anchored at each mark's bottom center, so its horizontal
+    // center doesn't move while it grows.
+    const measure = () => {
+      centers = items.map(it => { const r = it.getBoundingClientRect(); return r.left + r.width / 2; });
+    };
+    const apply = () => {
+      frame = 0;
+      items.forEach((it, i) => {
+        const d = x == null ? Infinity : Math.abs(x - centers[i]);
+        const t = Math.max(0, 1 - d / 70);
+        it.style.setProperty("--s", (1 + 0.2 * t).toFixed(3));
+      });
+    };
+    const move = (e) => { if (!centers.length) measure(); x = e.clientX; if (!frame) frame = requestAnimationFrame(apply); };
+    const leave = () => { x = null; centers = []; if (!frame) frame = requestAnimationFrame(apply); };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); cancelAnimationFrame(frame); };
+  }, []);
+  return (
+    <div className="socials-card surface">
+      <div className="socials" ref={ref}>
+        {SOCIALS.map(s => (
+          <a key={s.name} className={"social-tile " + s.cls} href={s.href} target="_blank" rel="noreferrer" aria-label={s.name}>
+            <ProfileIcon name={s.name} />
+            <span className="social-tip" aria-hidden="true">{s.name}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* Latest Medium post for the Writing door. */
+function useLatestPost() {
+  const [post, setPost] = hUseState(null);
+  hUseEffect(() => {
+    fetch("https://api.rss2json.com/v1/api.json?rss_url=https://medium.feruzurazaliev.com/feed")
+      .then(r => r.json())
+      .then(d => { const it = d?.items?.[0]; if (it) setPost({ title: it.title, href: it.link, date: it.pubDate }); })
+      .catch(() => {});
+  }, []);
+  return post;
+}
+
+const BUILDING = [
+  { text: "Cards Vault", href: "projects.html" },
+  { text: "AskedPro", href: "projects.html" },
+  { text: "InkRelay", href: "projects.html" },
+  { text: "ScrobbleKit", href: "projects.html" },
+  { text: "168", href: "projects.html" },
 ];
 
-function HomeApp() {
+const FAN = ["images/cards/amex-platinum.webp", "images/cards/chase-sapphire-reserve.webp", "images/cards/venture-x.webp"];
+const APP_ICONS = ["cardsvault", "askedpro", "inkrelay", "scrobblekit", "calderwyn"];
 
-  // Globe size needs to match the viewport — at 420px on a 360px phone the
-  // canvas overflows the column and shoves the page sideways. Bucketing
-  // (rather than tracking every pixel) keeps the WebGL scene from
-  // re-instantiating on every resize tick.
-  const pickGlobeSize = () => {
-    if (typeof window === "undefined") return 420;
-    const w = window.innerWidth;
-    if (w < 420) return 240;
-    if (w < 560) return 280;
-    if (w < 768) return 320;
-    if (w < 980) return 380;
-    return 420;
-  };
+function Doors() {
+  const post = useLatestPost();
+  return (
+    <div className="doors reveal-stagger">
+      <a className="door door--projects surface spot reveal tilt-card" href="projects.html">
+        <div className="door-body">
+          <h3>Projects</h3>
+          <p>Cards Vault, AskedPro, InkRelay, ScrobbleKit, Calderwyn, a pocket-computer OS and the pipelines behind the day job.</p>
+        </div>
+        <div className="door-icons" aria-hidden="true">
+          {APP_ICONS.map((n, i) => <img key={n} src={`images/projects/${n}-icon.webp`} alt="" style={{ "--i": i }} loading="lazy" />)}
+        </div>
+        <span className="door-go">See the work <Arrow /></span>
+      </a>
+
+      <a className="door door--writing surface spot reveal tilt-card" href="writing.html">
+        <div className="door-body">
+          <h3>Writing</h3>
+          {post
+            ? <p className="door-post"><span className="meta">Latest</span>{post.title}</p>
+            : <p>Engineering notes and the occasional essay, published on Medium.</p>}
+        </div>
+        <span className="door-go">Read <Arrow /></span>
+      </a>
+
+      <a className="door door--rewards surface spot reveal tilt-card" href="rewards.html">
+        <div className="door-body">
+          <h3>Referrals</h3>
+          <p>Cards I carry, accounts I use, codes I share.</p>
+        </div>
+        <div className="door-fan" aria-hidden="true">
+          {FAN.map((src, i) => <img key={src} src={src} alt="" style={{ "--i": i }} loading="lazy" />)}
+        </div>
+        <span className="door-go">15 cards, 4 accounts, 12 codes <Arrow /></span>
+      </a>
+
+      <a className="door door--pay surface reveal" href="pay.html">
+        <div className="meteors" aria-hidden="true">
+          {Array.from({ length: 8 }).map((_, i) => <span key={i} style={{ "--i": i }} />)}
+        </div>
+        <div className="door-body">
+          <h3>Payments</h3>
+          <p>Settle a bill by card, or back the open-source apps. Stripe, GitHub Sponsors and Patreon, in one place.</p>
+        </div>
+        <span className="door-pay-marks" aria-hidden="true">
+          <img src="images/tools/stripe.svg" alt="" width="22" height="22" />
+          <img src="images/tools/githubsponsors.svg" alt="" width="22" height="22" />
+          <img src="images/tools/patreon.svg" alt="" width="22" height="22" />
+        </span>
+        <span className="door-go">Open payments <Arrow /></span>
+      </a>
+    </div>
+  );
+}
+
+// Globe size follows the viewport in buckets, so the WebGL scene isn't
+// rebuilt on every resize tick and never overflows a phone column.
+function pickGlobeSize() {
+  const w = window.innerWidth;
+  if (w < 420) return 300;
+  if (w < 560) return 340;
+  if (w < 980) return 400;
+  if (w < 1180) return 440;
+  return 500;
+}
+
+function HomeApp() {
   const [globeSize, setGlobeSize] = hUseState(pickGlobeSize);
   hUseEffect(() => {
     let frame = null;
@@ -98,254 +170,98 @@ function HomeApp() {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = null;
-        setGlobeSize((prev) => {
-          const next = pickGlobeSize();
-          return next === prev ? prev : next;
-        });
+        setGlobeSize(prev => { const next = pickGlobeSize(); return next === prev ? prev : next; });
       });
     };
     window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("resize", onResize);
-      if (frame) cancelAnimationFrame(frame);
-    };
+    return () => { window.removeEventListener("resize", onResize); if (frame) cancelAnimationFrame(frame); };
   }, []);
 
-  // local clock for the now-band
-  const [time, setTime] = hUseState(() => new Date());
-  hUseEffect(() => {
-    const t = setInterval(() => setTime(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-  const fmt  = time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Chicago" });
-  const date = time.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "2-digit" });
-
-  // Trim the orb field on small screens — nine floating orbs read as
-  // "page is flying around" on a phone, and they cost GPU besides.
-  const orbCount = globeSize <= 280 ? 4 : globeSize <= 380 ? 6 : 9;
-
-  // A plain #profiles jump parks the strip under the sticky nav. Center
-  // it instead; scroll-margin-top in home.css offsets for the nav.
-  const scrollToProfiles = (e) => {
-    const el = document.getElementById("profiles");
-    if (!el) return;
-    e.preventDefault();
-    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-  };
+  const now = useClock();
+  const weather = useChicagoWeather();
 
   return (
     <>
-      <OrbField count={orbCount} />
-      <StatusBar />
       <SiteNav active="home" />
 
       <main className="container">
-        {/* HERO ─────────────────────────────────────────────── */}
         <section className="hero">
-          <div className="hero-stamp">
-            <span><span className="num">001</span> / Personal site</span>
-            <span>Edition 03 — 2026</span>
-            <span className="live"><span className="tick" /> Live · online</span>
-          </div>
-
-          <div className="hero-grid hero-grid--globe">
-            <div className="hero-text">
-              <h1 className="hero-name">
-                <span>Feruz Urazaliev</span>
-              </h1>
-              <p className="lead" style={{marginTop: "var(--s-4)", maxWidth: "52ch"}}>
-                Building data things. Metalcore on repeat. Occasionally losing at chess.
+          <div className="hero-sweep" aria-hidden="true" />
+          <div className="hero-copy">
+            <h1 className="hero-name"><SplitText text="Feruz Urazaliev" delay={120} /></h1>
+            <div className="settle hero-rest">
+              <p className="lead hero-lead">Building data things. Metalcore on repeat. Occasionally losing at chess.</p>
+              <p className="hero-building">
+                <span className="live-dot" aria-hidden="true" /> Now building{" "}
+                <FlipWords words={BUILDING} />
               </p>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: "var(--s-4)" }}>
-                <a className="btn btn-primary" href="#profiles" onClick={scrollToProfiles}>Profiles ↓</a>
+              <div className="hero-actions">
+                <a className="btn btn-primary" href="projects.html">See my work <Arrow /></a>
+                <a className="btn btn-secondary" href="#profiles">Profiles <Arrow dir="down" /></a>
               </div>
             </div>
-            <div className="hero-globe">
-              <WireGlobe key={globeSize} size={globeSize} />
-            </div>
           </div>
-
-          <div className="hero-now glass">
-            <span className="label"><span className="tick" /> Now</span>
-            <span className="now-text">Reading <em style={{color: 'var(--lumen)', fontStyle: 'italic'}}>Antifragile</em> for the third time. Drafting a small note on Spark partitioning.</span>
-            <span className="now-meta">{date}</span>
-            <span className="now-meta" style={{color: 'var(--violet)'}}>{fmt} CT</span>
+          <div className="hero-visual">
+            <WireGlobe key={globeSize} size={globeSize} />
           </div>
+        </section>
 
+        <section className="now-section" aria-label="Right now">
+          <div className="now-line beam reveal">
+            <span className="now-label"><span className="live-dot" aria-hidden="true" /> Now</span>
+            <p className="now-text">
+              Reading <em>Antifragile</em> for the third time. Drafting a small note on Spark partitioning.
+            </p>
+            <span className="now-meta num">
+              {formatClock(now)} CT{weather ? `, ${weather.temp}°F ${weather.label}` : ""}
+            </span>
+          </div>
           <LiveCounters />
         </section>
 
-        {/* PROFILES STRIP ─────────────────────────────────────── */}
-        <section id="profiles">
-          <div className="hero-stamp">
-            <span><span className="num">002</span> / Profiles</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>six places, one of me</span>
-          </div>
-          <div className="socials-card glass" style={{display:"flex", justifyContent:"center"}}>
-            <div className="socials">
-              {SOCIALS.map(s => (
-                <a key={s.name} className={"social-tile " + s.cls} href={s.href}
-                   target="_blank" rel="noreferrer"
-                   aria-label={s.name} title={s.name}>
-                  <ProfileIcon name={s.name} />
-                </a>
-              ))}
-            </div>
+        <section id="profiles" className="reveal">
+          <SectionHead title="Find me online" />
+          <SocialDock />
+        </section>
+
+        <section>
+          <Doors />
+        </section>
+
+        <section className="reveal">
+          <SectionHead title="On the nightstand" aside="Goodreads" asideHref="https://www.goodreads.com/urazaliev_f" />
+          <div className="reading">
+            <Bookshelf />
+            <GoodreadsQuote user="urazaliev_f" />
           </div>
         </section>
 
-        {/* TILES — three doors ─────────────────────────────────── */}
-        <section>
-          <div className="hero-stamp" style={{ marginBottom: 16 }}>
-            <span><span className="num">003</span> / The doors</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>—— pick one</span>
-          </div>
-
-          <div className="tiles">
-            <a className="tile tile-lg glass is-featured" href="projects.html">
-              <div className="tile-head">
-                <span><span className="num">01.</span> &nbsp;PROJECTS</span>
-                <span className="kind">Index</span>
-              </div>
-              <div>
-                <div className="tile-title">Data engineer. <em>Pipelines</em>, dashboards, warehouses.</div>
-                <div className="tile-body">A short note + a link to the place I actually publish work — DataCamp.</div>
-              </div>
-              <div className="tile-foot">
-                <span className="tag tag--amber">DataCamp ↗</span>
-                <span className="tile-arrow" style={{marginLeft: 'auto'}}>↗</span>
-              </div>
-            </a>
-
-            <a className="tile tile-md glass" href="writing.html">
-              <div className="tile-head">
-                <span><span className="num">02.</span> &nbsp;WRITING</span>
-                <span className="kind">Notes</span>
-              </div>
-              <div>
-                <div className="tile-title">Notes, drafts, <em>marginalia</em>.</div>
-                <div className="tile-body">Engineering notes, reading-room thoughts, the occasional half-finished essay. Cross-posted to Medium.</div>
-              </div>
-              <div className="tile-foot">
-                <span className="tag">Medium</span>
-                <span className="tile-arrow" style={{marginLeft: 'auto'}}>↗</span>
-              </div>
-            </a>
-
-            <a className="tile tile-sm glass" href="rewards.html">
-              <div className="tile-head">
-                <span><span className="num">03.</span> &nbsp;REWARDS</span>
-                <span className="kind">Referrals</span>
-              </div>
-              <div>
-                <div className="tile-title">Banks, cards, <em>coupons</em>.</div>
-              </div>
-              <div className="tile-foot">
-                <span className="tag tag--amber">3 lists</span>
-                <span className="tile-arrow" style={{marginLeft: 'auto'}}>↗</span>
-              </div>
-            </a>
-
-            <a className="tile tile-sm glass" href="https://buy.stripe.com/5kA2bmbWr4Bm8483cc" target="_blank" rel="noreferrer">
-              <div className="tile-head">
-                <span><span className="num">04.</span> &nbsp;PAYMENTS</span>
-                <span className="kind">External ↗</span>
-              </div>
-              <div>
-                <div className="tile-title">Owed me <em>something?</em></div>
-              </div>
-              <div className="tile-foot">
-                <span className="tag">Stripe</span>
-                <span className="tile-arrow" style={{marginLeft: 'auto'}}>↗</span>
-              </div>
-            </a>
-
-          </div>
-        </section>
-
-        {/* QUOTE ─ rotating Taleb quotes ──────────────────────── */}
-        <section>
-          <GoodreadsQuote num="004" user="urazaliev_f" />
-        </section>
-
-        {/* READING NOW ─────────────────────────────────────────── */}
-        <section>
-          <div className="hero-stamp" style={{ marginBottom: 4 }}>
-            <span><span className="num">005</span> / Reading right now</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>—— live shelf</span>
-          </div>
-          <ReadingNow />
-        </section>
-
-        {/* GITHUB CONTRIBUTIONS ─────────────────────────────────── */}
-        <section>
-          <div className="hero-stamp">
-            <span><span className="num">006</span> / GitHub</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>commits, every day green-ish</span>
-          </div>
+        <section className="reveal">
+          <SectionHead title="Commits" aside="GitHub" asideHref="https://github.com/urazalievf" />
           <GitHubContributions user="urazalievf" />
         </section>
 
-        {/* LISTENING ───────────────────────────────────────────── */}
-        <section>
-          <div className="hero-stamp">
-            <span><span className="num">007</span> / Listening</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>Last.fm scrobbles</span>
-          </div>
+        <section className="reveal">
+          <SectionHead title="On repeat" aside="Last.fm" asideHref="https://www.last.fm/user/urazaliev_f" />
           <ListeningCarousel />
         </section>
 
-        {/* CHESS BOARD ─────────────────────────────────────────── */}
-        <section>
-          <div className="hero-stamp">
-            <span><span className="num">008</span> / Chess board</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>live dossier · have a go</span>
-          </div>
-          <ChessDossier />
-          <ChessBoard />
-        </section>
-
-        {/* TASTING NOTE ────────────────────────────────────────── */}
-        <section>
-          <div className="hero-stamp">
-            <span><span className="num">009</span> / Tasting note</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>most recent</span>
-          </div>
-          <WineCard />
-        </section>
-
-        {/* OFF-GRID — branded logbooks ─────────────────────────── */}
-        <section>
-          <div className="hero-stamp">
-            <span><span className="num">010</span> / Off-grid</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>logbooks I keep for fun</span>
-          </div>
-          <div className="morelinks">
-            {OFFGRID.map(m => (
-              <a key={m.num} className={`link-tile lt-${m.brand}`} href={m.href} target="_blank" rel="noreferrer">
-                <div className="lt-mark" aria-hidden="true">
-                  <BrandGlyph brand={m.brand} />
-                </div>
-                <div className="lt-body">
-                  <div className="lt-row">
-                    <span className="num">{m.num}</span>
-                    <span className="lt-host">{
-                      m.brand === "chess" ? "chess.com"
-                      : m.brand === "vivino" ? "vivino.com"
-                      : "untappd.com"
-                    }</span>
-                  </div>
-                  <h5>{m.name}</h5>
-                  <p>{m.desc}</p>
-                  <span className="cta">{m.cta} <span aria-hidden="true">→</span></span>
-                </div>
-              </a>
-            ))}
+        <section className="reveal">
+          <SectionHead title="Chess" aside="Chess.com" asideHref="https://www.chess.com/member/betepcebep"
+                       sub="Play a few moves against a small engine. It looks two moves ahead." />
+          <div className="chess-stack">
+            <ChessDossier />
+            <ChessBoard />
           </div>
         </section>
 
-
+        <section className="reveal">
+          <SectionHead title="Last pour" sub="The latest bottle on Vivino and the latest beer on Untappd." />
+          <div className="pours">
+            <WineCard />
+            <BeerCard />
+          </div>
+        </section>
       </main>
 
       <SiteFooter />
@@ -353,4 +269,4 @@ function HomeApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<HomeApp />);
+mountApp(<HomeApp />);
