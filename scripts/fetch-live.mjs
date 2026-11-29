@@ -38,7 +38,9 @@ function widgetHtml(js) {
   return out;
 }
 
-const decode = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+// One pass, so "&amp;quot;" becomes "&quot;" and not a quote.
+const ENTITIES = { amp: "&", quot: '"', "#39": "'", lt: "<", gt: ">" };
+const decode = (s) => s.replace(/&(amp|quot|#39|lt|gt);/g, (_, e) => ENTITIES[e]).trim();
 const STARS = { "it was amazing": 5, "really liked it": 4, "liked it": 3, "it was ok": 2, "did not like it": 1 };
 
 function parseShelf(html) {
