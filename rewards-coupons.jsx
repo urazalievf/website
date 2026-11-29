@@ -1,4 +1,4 @@
-/* global React, ReactDOM, SiteNav, SiteFooter, OrbField, StatusBar */
+/* global React, SiteNav, SiteFooter, PageHead, OfferRow, mountApp */
 
 const COUPONS = [
   /* SHOPPING ─────────────────────────────────────────────────────── */
@@ -10,7 +10,7 @@ const COUPONS = [
     benefits: ["Stacks with credit-card rewards", "Quarterly check or PayPal payout"],
     code: "FERUZU4",
     href: "http://www.rakuten.com/r/FERUZU4?eeid=28187",
-    image: "images/CMiakN3Wg_sCEAE.png.webp",
+    image: "images/logos/rakuten.png",
   },
   {
     group: "Shopping",
@@ -20,7 +20,7 @@ const COUPONS = [
     benefits: ["Free, no card needed", "Price-comparison tool included"],
     code: "SXYJWF8",
     href: "http://capitaloneshopping.com/r/SXYJWF8",
-    image: "images/images_1.png",
+    image: "images/logos/capitalone-shopping.png",
   },
 
   /* AMAZON ───────────────────────────────────────────────────────── */
@@ -32,7 +32,7 @@ const COUPONS = [
     benefits: ["Same-day shipping in many cities", "Includes Prime Video"],
     code: "",
     href: "https://amzn.to/3WzOTkJ",
-    image: "images/images-6.png",
+    image: "images/logos/prime.png",
   },
   {
     group: "Amazon",
@@ -42,7 +42,7 @@ const COUPONS = [
     benefits: ["Read on any device", "Cancel before the trial ends to avoid charges"],
     code: "",
     href: "https://amzn.to/46gU2kY",
-    image: "images/id-11134207-7r98o-lkk972njeonde9.jpeg",
+    image: "images/logos/kindle.png",
   },
   {
     group: "Amazon",
@@ -52,7 +52,7 @@ const COUPONS = [
     benefits: ["First audiobook is yours to keep", "Plus a member-only podcast each month"],
     code: "",
     href: "https://amzn.to/4cdt6UV",
-    image: "images/newsroom-fallback_2x.png",
+    image: "images/logos/audible.png",
   },
 
   /* FOOD ─────────────────────────────────────────────────────────── */
@@ -64,7 +64,7 @@ const COUPONS = [
     benefits: ["Promo applied automatically with code", "Stacks with Uber One members' free delivery"],
     code: "eats-2smg655zu7",
     href: "https://ubereats.com/feed?promoCode=eats-2smg655zu7",
-    image: "images/images.png",
+    image: "images/logos/ubereats.png",
   },
   {
     group: "Food",
@@ -74,19 +74,31 @@ const COUPONS = [
     benefits: ["DashPass-eligible restaurants included", "Schedule orders for later"],
     code: "",
     href: "https://drd.sh/J92zuoOLeqP9RQ6Y",
-    image: "images/images-2.png",
+    image: "images/logos/doordash.png",
   },
 
   /* FINANCE ──────────────────────────────────────────────────────── */
   {
     group: "Finance",
     brand: "Copilot",
-    name: "Money tracker · free trial",
+    name: "Money tracker, free trial",
     desc: "The best money tracker app I've used. Categorizes every transaction and shows clean monthly summaries.",
     benefits: ["Apple Card import (rare)", "Investment + crypto net-worth tracking"],
     code: "",
     href: "https://copilot.money/link/UAEZkLKnouLoQDWZA",
-    image: "images/lbjK_2bl_400x400.jpg",
+    image: "images/logos/copilot.png",
+  },
+
+  /* SOFTWARE ─────────────────────────────────────────────────────── */
+  {
+    group: "Software",
+    brand: "Claude",
+    name: "A free week of Claude Pro",
+    desc: "Anthropic's AI assistant for writing, coding and research. The guest pass gives you seven days of Pro, with Claude Code included.",
+    benefits: ["Seven days of Claude Pro, free", "For people who haven't paid for Claude before"],
+    code: "",
+    href: "https://claude.ai/referral/LjsKdSqp4g?s=claude_ai",
+    image: "images/logos/claude.png",
   },
 
   /* TRAVEL ───────────────────────────────────────────────────────── */
@@ -98,7 +110,7 @@ const COUPONS = [
     benefits: ["Credit applied automatically", "Use across multiple bookings"],
     code: "feruzu",
     href: "https://www.airbnb.com/r/feruzu?s=6&t=061n1v",
-    image: "images/BpgKDmvE_400x400.jpg",
+    image: "images/logos/airbnb.png",
   },
   {
     group: "Travel",
@@ -108,7 +120,7 @@ const COUPONS = [
     benefits: ["Credit auto-applies on signup", "Works in 70+ countries"],
     code: "j2x7hjf41gun",
     href: "https://referrals.uber.com/refer?id=j2x7hjf41gun",
-    image: "images/ubers-new-logo-is-just-the-word-uber_sf59.1200.jpg.webp",
+    image: "images/logos/uber.png",
   },
   {
     group: "Travel",
@@ -118,56 +130,12 @@ const COUPONS = [
     benefits: ["Pink (priority pickup) available in major cities", "Schedule airport rides in advance"],
     code: "FERUZ99716",
     href: "https://www.lyft.com/i/FERUZ99716?utm_medium=p2pi_iacc",
-    image: "images/lyft-logo-D9853248A9-seeklogo.com.png",
+    image: "images/logos/lyft.png",
   },
 ];
 
-function CouponCard({ c }) {
-  const [copied, setCopied] = React.useState(false);
-  const copy = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    navigator.clipboard.writeText(c.code).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1400);
-    }).catch(() => {});
-  };
-  return (
-    <a className="rw-card glass" href={c.href} target="_blank" rel="noreferrer">
-      <div className="rw-mark m-img m-square">
-        <img src={c.image} alt={c.brand} loading="lazy" />
-      </div>
-      <div className="rw-body">
-        <div className="brand">{c.brand} · {c.code ? "code" : "referral link"}</div>
-        <div className="name">{c.name}</div>
-        <div className="desc">{c.desc}</div>
-        {c.benefits && c.benefits.length > 0 && (
-          <ul className="benefits">
-            {c.benefits.map((b, i) => <li key={i}>{b}</li>)}
-          </ul>
-        )}
-        {c.code && (
-          <div style={{marginTop: 10}}>
-            <button type="button" onClick={copy} className={"rw-coupon-code " + (copied ? "is-copied" : "")}>
-              <span>{c.code}</span>
-              <span className="copy-tip">{copied ? "COPIED" : "CLICK TO COPY"}</span>
-            </button>
-          </div>
-        )}
-      </div>
-      <div className="rw-bonus">
-        <div className="label">Category</div>
-        <div className="amt" style={{fontSize: 22}}><em>{c.group}</em></div>
-        <div className="label">{c.code ? "code in link" : "ready to use"}</div>
-      </div>
-      <span className="rw-cta">Open →</span>
-    </a>
-  );
-}
-
 function RewardsCouponsApp() {
-  // Group coupons by category for sectioned rendering
-  const grouped = React.useMemo(() => {
+  const groups = React.useMemo(() => {
     const map = new Map();
     COUPONS.forEach(c => {
       if (!map.has(c.group)) map.set(c.group, []);
@@ -178,38 +146,50 @@ function RewardsCouponsApp() {
 
   return (
     <>
-      <OrbField count={5} />
-      <StatusBar />
       <SiteNav active="rewards" />
 
       <main className="container">
-        <section className="rw-hero">
-          <div className="hero-stamp">
-            <span><span className="num">005</span> / Rewards / Coupons</span>
-            <a href="rewards.html" style={{color:'var(--violet)', borderBottom:0, fontFamily:'var(--font-sans)', fontSize:11, letterSpacing:'var(--tr-mono-up)', textTransform:'uppercase'}}>back to all</a>
-            <span style={{color:'var(--lumen-2)'}}>{COUPONS.length} codes — click to copy</span>
+        <PageHead
+          crumb={{ href: "rewards.html", label: "Referrals" }}
+          title="Coupon codes"
+          lead="Codes and referral links for services I use. Copy a code with one click, or open the row to sign up with the discount already in the link."
+        >
+          <div className="note-line">
+            <span><span className="live-dot" aria-hidden="true" /> {COUPONS.length} codes and links</span>
+            <span>{groups.length} categories</span>
           </div>
-          <h1>Save a few <em>dollars</em>.</h1>
-          <p className="lead">
-            Codes and referral links for services I actually use. Tap any code to copy it; tap the card to open the signup page with the discount baked into the URL.
-          </p>
+        </PageHead>
+
+        <section>
+          {groups.map(([group, items]) => (
+            <div key={group} className="group">
+              <div className="sec-head">
+                <h2>{group}</h2>
+                <span className="sec-aside num">{items.length} {items.length === 1 ? "offer" : "offers"}</span>
+              </div>
+              <div className="offers">
+                {items.map((c) => (
+                  <OfferRow
+                    key={c.brand}
+                    media="logo"
+                    image={c.image}
+                    brand={c.code ? `${c.brand}, code` : `${c.brand}, referral link`}
+                    name={c.name}
+                    desc={c.desc}
+                    perks={c.benefits}
+                    href={c.href}
+                    cta="Open"
+                    code={c.code}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
 
-        {grouped.map(([group, items]) => (
-          <section key={group} style={{paddingBottom: 12}}>
-            <div className="rw-section-head">
-              <h2><em>{group}</em></h2>
-              <div className="stamp-line">{items.length} {items.length === 1 ? "code" : "codes"}</div>
-            </div>
-            <div className="rw-list">
-              {items.map((c) => <CouponCard key={c.brand} c={c} />)}
-            </div>
-          </section>
-        ))}
-
-        <section style={{paddingBottom: 40}}>
-          <div className="rw-fineprint glass">
-            <strong>How they work.</strong> Most of these are referral links — both of us get a small benefit when you sign up. A couple are flat-discount codes the company gave me to share. If a code stops working, please email me and I'll fix it.
+        <section>
+          <div className="fineprint">
+            <p><strong>How these work.</strong> Most are referral links: we both get a small benefit when you sign up. A couple are flat discount codes the company gave me to share. If one stops working, <a href="mailto:contacts@feruzurazaliev.com">email me</a> and I'll fix it.</p>
           </div>
         </section>
       </main>
@@ -219,4 +199,4 @@ function RewardsCouponsApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<RewardsCouponsApp />);
+mountApp(<RewardsCouponsApp />);

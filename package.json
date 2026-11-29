@@ -1,14 +1,18 @@
 {
   "name": "website",
   "private": true,
-  "description": "Personal site — feruzurazaliev.com. Dev deps power the design-rules CI only; the site itself is static HTML/JSX with no build step.",
+  "description": "Personal site — feruzurazaliev.com. Static HTML + React (UMD, vendored). Page components are JSX compiled to build/ by esbuild; dev deps also power the design-rules CI.",
   "scripts": {
+    "build": "esbuild *.jsx --outdir=build --minify --target=es2020 --log-level=warning",
+    "dev": "esbuild *.jsx --outdir=build --target=es2020 --watch=forever & python3 -m http.server 8123 --bind 127.0.0.1",
     "lint:css": "stylelint '**/*.css'",
     "lint:design": "node .github/scripts/check-design.mjs",
-    "test:responsive": "playwright test"
+    "test:responsive": "playwright test",
+    "live": "node scripts/fetch-live.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.48.0",
+    "esbuild": "0.25.10",
     "stylelint": "^16.10.0",
     "stylelint-config-recommended": "^14.0.1"
   }

@@ -25,3 +25,9 @@ playwright/.cache/
 # Python
 __pycache__/
 *.pyc
+
+# Compiled JSX (npm run build; the Pages deploy builds it too)
+build/
+
+# Built by scripts/fetch-live.mjs at deploy time (npm run live locally)
+data/

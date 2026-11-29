@@ -1,76 +1,56 @@
-/* global React, ReactDOM, SiteNav, SiteFooter, OrbField, StatusBar, CountUp */
+/* global React, SiteNav, SiteFooter, PageHead, Arrow, mountApp */
+
+const LISTS = [
+  {
+    href: "rewards-cards.html",
+    count: 15,
+    title: "Credit cards",
+    desc: "Fifteen cards I'd recommend to a friend, from Amex, Chase, Capital One, Bilt, Apple and Rakuten, each with its welcome offer and the perks worth knowing.",
+    cta: "See the cards",
+  },
+  {
+    href: "rewards-banking.html",
+    count: 4,
+    title: "Bank accounts",
+    desc: "Schwab checking and brokerage, Capital One 360 checking ($300) and savings (up to $1,500), and Robinhood gift stock. No fees, real sign-up bonuses.",
+    cta: "See the accounts",
+  },
+  {
+    href: "rewards-coupons.html",
+    count: 12,
+    title: "Coupon codes",
+    desc: "Codes for things I use: Rakuten, Capital One Shopping, Amazon Prime, Kindle Unlimited, Audible, Uber Eats, DoorDash, Copilot, Claude, Airbnb, Uber and Lyft.",
+    cta: "See the codes",
+  },
+];
 
 function RewardsApp() {
   return (
     <>
-      <OrbField count={6} />
-      <StatusBar />
       <SiteNav active="rewards" />
 
       <main className="container">
-        <section className="rw-hero">
-          <div className="hero-stamp">
-            <span><span className="num">005</span> / Referrals</span>
-            <span>three lists</span>
-            <span style={{color:'var(--lumen-2)'}}>cards I actually carry, accounts I actually use, codes I actually share</span>
-          </div>
-          <h1>A short list of <em>things worth signing up for</em>.</h1>
-          <p className="lead">
-            Every link below is a real referral — for accounts I actually have. If you sign up, we both get a small bonus. If you don't, no harm done. The list stays short on purpose; nothing here just to fill the page.
-          </p>
+        <PageHead
+          title="Referrals"
+          lead="A short list of things worth signing up for, all accounts I actually have. Sign up through a link and we both get a small bonus. If something stops being worth it, it comes off the list."
+        />
 
-          <div className="rw-stat-row">
-            <div className="rw-stat glass">
-              <div className="num"><CountUp to={3} /></div>
-              <div className="label">Categories</div>
-            </div>
-            <div className="rw-stat glass">
-              <div className="num"><CountUp to={15} /></div>
-              <div className="label">Cards in wallet</div>
-            </div>
-            <div className="rw-stat glass">
-              <div className="num"><em><CountUp to={30} /></em></div>
-              <div className="label">Active referrals</div>
-            </div>
+        <section>
+          <div className="routes">
+            {LISTS.map(l => (
+              <a key={l.href} className="route" href={l.href}>
+                <span className="route-count num">{l.count}</span>
+                <h2>{l.title}</h2>
+                <p>{l.desc}</p>
+                <span className="route-foot">{l.cta} <Arrow /></span>
+              </a>
+            ))}
           </div>
         </section>
 
         <section>
-          <div className="hero-stamp" style={{marginTop: 32, marginBottom: 16}}>
-            <span><span className="num">006</span> / Pick a list</span>
-            <span style={{marginLeft: 'auto', color: 'var(--fg-faint)'}}>three doors</span>
-          </div>
-
-          <div className="rw-routes">
-            <a className="rw-route glass" href="rewards-banking.html">
-              <span className="num">01 / Banking</span>
-              <h3>Open an <em>account</em>.</h3>
-              <div className="desc">Schwab Investor Checking + Brokerage, Capital One 360 Checking ($300) and Performance Savings (up to $1,500), Robinhood (gift stock). Fee-free accounts with real sign-up bonuses.</div>
-              <div className="meta"><span>4 accounts</span><span>·</span><span>USD</span></div>
-              <span className="arrow">See accounts <span className="arr">→</span></span>
-            </a>
-
-            <a className="rw-route glass" href="rewards-cards.html">
-              <span className="num">02 / Credit cards</span>
-              <h3>Get a <em>card</em>.</h3>
-              <div className="desc">Fifteen cards I'd recommend to a friend — Amex Platinum, Gold, Hilton Aspire, Blue Business Plus, Blue Cash; Chase Sapphire Reserve, Freedom Unlimited, United, Marriott Bountiful, Prime Visa; Capital One Venture X & VentureOne; Bilt 2.0; Apple Card; Rakuten. Each with the current welcome offer and the perks I'd actually call out.</div>
-              <div className="meta"><span>15 cards</span><span>·</span><span>credit pull required</span></div>
-              <span className="arrow">See cards <span className="arr">→</span></span>
-            </a>
-
-            <a className="rw-route glass" href="rewards-coupons.html">
-              <span className="num">03 / Coupons</span>
-              <h3>Save a <em>few dollars</em>.</h3>
-              <div className="desc">Eleven referral codes for stuff I use — Rakuten, Capital One Shopping, Amazon Prime, Kindle Unlimited, Audible, Uber Eats, DoorDash, Copilot, Airbnb, Uber, Lyft. Click to copy.</div>
-              <div className="meta"><span>11 codes</span><span>·</span><span>5 categories</span></div>
-              <span className="arrow">See coupons <span className="arr">→</span></span>
-            </a>
-          </div>
-        </section>
-
-        <section style={{paddingBottom: 40}}>
-          <div className="rw-fineprint glass">
-            <strong>How this works.</strong> Most links on these pages are referrals. If you sign up through one, I usually get a small kickback (a card statement credit, a few free months, sometimes nothing) and you get a bonus too. I'd link these even without the bonus — they're things I use. If a deal stops being worth it, the row comes off.
+          <div className="fineprint">
+            <p><strong>How this works.</strong> Most links on these pages are referrals. When you sign up through one, I usually get a small kickback (a statement credit, a few free months, sometimes nothing) and you get a bonus too. I'd link these without the bonus; they're things I use.</p>
           </div>
         </section>
       </main>
@@ -80,4 +60,4 @@ function RewardsApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<RewardsApp />);
+mountApp(<RewardsApp />);

@@ -1,22 +1,290 @@
-/* global React */
+/* global React, ReactDOM */
 const { useState, useEffect, useRef } = React;
 
 /* ─────────────────────────────────────────────────────────────────
-   SiteNav — sticky pill nav with brand, link list, and CTA.
-   On narrow viewports the link list collapses into a hamburger
-   drawer that opens a full-screen sheet with the same links + CTA.
+   mountApp — renders a page synchronously so the first painted frame
+   already has content (no blank flash, and cross-page view
+   transitions capture the real page instead of an empty one).
    ───────────────────────────────────────────────────────────────── */
-function SiteNav({ active = "home" }) {
-  const links = [
-    { id: "home",     label: "Home",     href: "index.html" },
-    { id: "projects", label: "Projects", href: "projects.html" },
-    { id: "writing",  label: "Writing",  href: "writing.html" },
-    { id: "rewards",  label: "Referrals",  href: "rewards.html" },
-  ];
+function mountApp(element) {
+  const el = document.getElementById("root");
+  const root = ReactDOM.createRoot(el);
+  ReactDOM.flushSync(() => root.render(element));
+  installSpotlight();
+  installReveal(el);
+}
 
+const reducedMotion = () =>
+  !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const finePointer = () =>
+  !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+
+/* ─────────────────────────────────────────────────────────────────
+   Spotlight — any element with .spot gets a soft light that follows
+   the cursor across it (and lights its border). One listener for the
+   whole page; it only writes two custom properties on the hovered card.
+   ───────────────────────────────────────────────────────────────── */
+function installSpotlight() {
+  if (!finePointer()) return;
+  const still = reducedMotion();
+  let frame = 0, last = null, tilted = null;
+  const untilt = () => {
+    if (!tilted) return;
+    tilted.style.setProperty("--rx", "0deg");
+    tilted.style.setProperty("--ry", "0deg");
+    tilted = null;
+  };
+  document.addEventListener("pointermove", (e) => {
+    last = e;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const t = last.target;
+      const card = t.closest && t.closest(".spot");
+      if (card) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--mx", (last.clientX - r.left) + "px");
+        card.style.setProperty("--my", (last.clientY - r.top) + "px");
+      }
+      // .tilt-card leans toward the cursor, a few degrees at most.
+      const tc = !still && t.closest && t.closest(".tilt-card");
+      if (tc !== tilted) untilt();
+      if (tc) {
+        const r = tc.getBoundingClientRect();
+        const x = (last.clientX - r.left) / r.width - 0.5;
+        const y = (last.clientY - r.top) / r.height - 0.5;
+        tc.style.setProperty("--rx", (-y * 5).toFixed(2) + "deg");
+        tc.style.setProperty("--ry", (x * 6).toFixed(2) + "deg");
+        tilted = tc;
+      }
+    });
+  }, { passive: true });
+  document.addEventListener("pointerleave", untilt);
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Reveal — .reveal elements rise into place the first time they
+   scroll into view. Elements added later (live data) are picked up too.
+   ───────────────────────────────────────────────────────────────── */
+function installReveal(root) {
+  const all = () => root.querySelectorAll(".reveal:not(.is-in)");
+  if (reducedMotion() || !("IntersectionObserver" in window)) {
+    all().forEach(n => n.classList.add("is-in"));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      if (en.isIntersecting) { en.target.classList.add("is-in"); io.unobserve(en.target); }
+    });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+  const scan = () => all().forEach(n => io.observe(n));
+  scan();
+  new MutationObserver(scan).observe(root, { childList: true, subtree: true });
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   SplitText — letters blur and rise into place, one after another.
+   ───────────────────────────────────────────────────────────────── */
+function SplitText({ text, delay = 0, step = 28, className = "" }) {
+  let i = 0;
+  return (
+    <span className={"split " + className} aria-label={text}>
+      {text.split(" ").map((word, wi, words) => (
+        <React.Fragment key={wi}>
+          <span className="split-word" aria-hidden="true">
+            {Array.from(word).map((ch) => {
+              const d = delay + (i++) * step;
+              return <span key={i} className="split-ch" style={{ animationDelay: d + "ms" }}>{ch}</span>;
+            })}
+          </span>
+          {wi < words.length - 1 ? " " : null}
+        </React.Fragment>
+      ))}
+    </span>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   FlipWords — cycles through words; each one blurs up into place.
+   ───────────────────────────────────────────────────────────────── */
+function FlipWords({ words, every = 2600, className = "" }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (reducedMotion() || words.length < 2) return;
+    const t = setInterval(() => { if (!document.hidden) setI(n => (n + 1) % words.length); }, every);
+    return () => clearInterval(t);
+  }, [words.length, every]);
+  const w = words[i];
+  return (
+    <span className={"flip " + className} aria-live="off">
+      <span key={i} className="flip-word">
+        {w.href ? <a href={w.href}>{w.text}</a> : w.text}
+      </span>
+    </span>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Ticker — a number that counts up when it first comes into view.
+   Tabular figures, so nothing shifts while it runs.
+   ───────────────────────────────────────────────────────────────── */
+function Ticker({ value, duration = 1400 }) {
+  const ref = useRef(null);
+  const [shown, setShown] = useState(() => (reducedMotion() ? value : 0));
+  const started = useRef(false);
+  useEffect(() => {
+    if (value == null) return;
+    if (reducedMotion() || !("IntersectionObserver" in window)) { setShown(value); return; }
+    const run = () => {
+      const from = started.current ? shown : 0;
+      started.current = true;
+      const t0 = performance.now();
+      const tick = (now) => {
+        const p = Math.min(1, (now - t0) / duration);
+        const eased = 1 - Math.pow(1 - p, 4);
+        setShown(Math.round(from + (value - from) * eased));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    if (started.current) { run(); return; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); run(); } }, { threshold: 0.4 });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, [value]);
+  return <span ref={ref} className="num">{value == null ? "–" : (shown ?? 0).toLocaleString("en-US")}</span>;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   SplineScene — a Spline 3D scene, loaded only when it nears the
+   viewport, stopped when it leaves. Pinned to the 1.x runtime, which
+   renders with WebGL everywhere (2.x needs WebGPU for these scenes).
+   ───────────────────────────────────────────────────────────────── */
+const SPLINE_RUNTIME = "https://cdn.jsdelivr.net/npm/@splinetool/runtime@1.12.98/+esm";
+function SplineScene({ scene, className = "" }) {
+  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+  const appRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const wrap = wrapRef.current;
+    let cancelled = false;
+    let loading = false;
+    const io = new IntersectionObserver(([e]) => {
+      const app = appRef.current;
+      if (e.isIntersecting) {
+        if (app) { try { app.play(); } catch (_) {} return; }
+        if (loading) return;
+        loading = true;
+        import(SPLINE_RUNTIME).then((mod) => {
+          if (cancelled) return;
+          const a = new mod.Application(canvasRef.current);
+          appRef.current = a;
+          return a.load(scene).then(() => { if (!cancelled) setReady(true); });
+        }).catch(() => {});
+      } else if (app) {
+        try { app.stop(); } catch (_) {}
+      }
+    }, { rootMargin: "300px 0px" });
+    io.observe(wrap);
+    return () => {
+      cancelled = true;
+      io.disconnect();
+      const app = appRef.current;
+      if (app && app.dispose) { try { app.dispose(); } catch (_) {} }
+    };
+  }, [scene]);
+  return (
+    <div ref={wrapRef} className={"spline " + (ready ? "is-ready " : "") + className} aria-hidden="true">
+      <canvas ref={canvasRef} />
+    </div>
+  );
+}
+
+
+/* ─────────────────────────────────────────────────────────────────
+   Icons — drawn, not typed, so they never fall back to another font.
+   ───────────────────────────────────────────────────────────────── */
+function Arrow({ dir = "right", size = 16 }) {
+  const paths = {
+    right: "M3.5 8h9M8.5 4l4 4-4 4",
+    out:   "M5 11l6-6M6 5h5v5",
+    down:  "M8 3.5v9M4 8.5l4 4 4-4",
+    left:  "M12.5 8h-9M7.5 4l-4 4 4 4",
+  };
+  return (
+    <svg className={"arrow" + (dir === "out" ? " arrow--out" : "")} width={size} height={size}
+         viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={paths[dir]} />
+    </svg>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Chicago time + weather, shared by the home hero and the footer.
+   ───────────────────────────────────────────────────────────────── */
+const HOME_COORDS = { lat: 41.88, lon: -87.63 };
+
+const WEATHER_CACHE = {};
+async function fetchWeather(lat, lon) {
+  const key = lat.toFixed(2) + "," + lon.toFixed(2);
+  if (WEATHER_CACHE[key]) return WEATHER_CACHE[key];
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&temperature_unit=fahrenheit`;
+  WEATHER_CACHE[key] = fetch(url)
+    .then(r => r.json())
+    .then(d => {
+      const cw = d.current_weather;
+      if (!cw) return null;
+      const wc = cw.weathercode;
+      const label = wc === 0 ? "clear" : wc <= 3 ? "partly cloudy" : wc <= 9 ? "foggy"
+        : wc <= 19 ? "drizzle" : wc <= 29 ? "rain" : wc <= 39 ? "snow"
+        : wc <= 49 ? "foggy" : wc <= 59 ? "drizzle" : wc <= 69 ? "rain"
+        : wc <= 79 ? "snow" : wc <= 84 ? "showers" : wc <= 94 ? "thunderstorms" : "storms";
+      return { temp: Math.round(cw.temperature), label };
+    })
+    .catch(() => null);
+  return WEATHER_CACHE[key];
+}
+
+function formatClock(date, timeZone = "America/Chicago") {
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
+}
+
+function useClock(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+function useChicagoWeather() {
+  const [w, setW] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetchWeather(HOME_COORDS.lat, HOME_COORDS.lon).then(v => { if (live) setW(v); });
+    return () => { live = false; };
+  }, []);
+  return w;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   SiteNav — sticky bar. Collapses to a drawer below 860px.
+   ───────────────────────────────────────────────────────────────── */
+const NAV_LINKS = [
+  { id: "home",     label: "Home",      href: "index.html" },
+  { id: "projects", label: "Projects",  href: "projects.html" },
+  { id: "writing",  label: "Writing",   href: "writing.html" },
+  { id: "rewards",  label: "Referrals", href: "rewards.html" },
+];
+const SUBSCRIBE_URL = "https://medium.feruzurazaliev.com/subscribe";
+
+function SiteNav({ active = "home" }) {
   const [open, setOpen] = useState(false);
 
-  // Close on Escape; lock body scroll while open.
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
@@ -29,45 +297,34 @@ function SiteNav({ active = "home" }) {
     };
   }, [open]);
 
-  // Snap closed when the viewport grows past the mobile breakpoint —
-  // otherwise an open drawer survives a desktop resize and traps the
-  // scrollable area off-screen.
+  // An open drawer must not survive a resize into the desktop layout.
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
+    if (!window.matchMedia) return;
     const mq = window.matchMedia("(min-width: 861px)");
     const onChange = (e) => { if (e.matches) setOpen(false); };
-    if (mq.addEventListener) mq.addEventListener("change", onChange);
-    else mq.addListener(onChange);
+    mq.addEventListener ? mq.addEventListener("change", onChange) : mq.addListener(onChange);
     return () => {
-      if (mq.removeEventListener) mq.removeEventListener("change", onChange);
-      else mq.removeListener(onChange);
+      mq.removeEventListener ? mq.removeEventListener("change", onChange) : mq.removeListener(onChange);
     };
   }, []);
 
   return (
-    <nav className={"nav" + (open ? " is-open" : "")}>
-      <div className="nav-inner glass glass--pill">
+    <nav className={"nav" + (open ? " is-open" : "")} aria-label="Main">
+      <div className="nav-inner">
         <a className="nav-brand" href="index.html">
-          <span className="dot" />
+          <span className="mark" aria-hidden="true">FU</span>
           <span>Feruz Urazaliev</span>
         </a>
         <div className="nav-links" id="primary-nav">
-          {links.map(l => (
-            <a
-              key={l.id}
-              href={l.href}
-              className={"nav-link " + (active === l.id ? "is-active" : "")}
-            >
+          {NAV_LINKS.map(l => (
+            <a key={l.id} href={l.href}
+               className={"nav-link" + (active === l.id ? " is-active" : "")}
+               aria-current={active === l.id ? "page" : undefined}>
               {l.label}
             </a>
           ))}
         </div>
-        <a
-          className="nav-cta"
-          href="https://medium.feruzurazaliev.com/subscribe"
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a className="nav-cta btn btn-secondary btn-sm" href={SUBSCRIBE_URL} target="_blank" rel="noreferrer">
           Subscribe
         </a>
         <button
@@ -84,44 +341,26 @@ function SiteNav({ active = "home" }) {
         </button>
       </div>
 
-      {/* Mobile drawer — rendered always so the height transition can
-          run smoothly; gated by the .is-open modifier on the parent. */}
-      <div
-        id="mobile-menu"
-        className="nav-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Site navigation"
-        hidden={!open}
-      >
-        <div
-          className="nav-drawer-backdrop"
-          onClick={() => setOpen(false)}
-          aria-hidden="true"
-        />
-        <div className="nav-drawer-panel glass">
+      <div id="mobile-menu" className="nav-drawer" role="dialog" aria-modal="true"
+           aria-label="Site navigation" hidden={!open}>
+        <div className="nav-drawer-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
+        <div className="nav-drawer-panel">
           <ul className="nav-drawer-links">
-            {links.map(l => (
+            {NAV_LINKS.map(l => (
               <li key={l.id}>
-                <a
-                  href={l.href}
-                  className={"nav-drawer-link " + (active === l.id ? "is-active" : "")}
-                  onClick={() => setOpen(false)}
-                >
+                <a href={l.href}
+                   className={"nav-drawer-link" + (active === l.id ? " is-active" : "")}
+                   aria-current={active === l.id ? "page" : undefined}
+                   onClick={() => setOpen(false)}>
                   <span className="lbl">{l.label}</span>
-                  <span className="arr" aria-hidden="true">↗</span>
+                  <Arrow />
                 </a>
               </li>
             ))}
           </ul>
-          <a
-            className="nav-drawer-cta"
-            href="https://medium.feruzurazaliev.com/subscribe"
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => setOpen(false)}
-          >
-            Subscribe ↗
+          <a className="nav-drawer-cta btn btn-primary" href={SUBSCRIBE_URL}
+             target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
+            Subscribe to the letter
           </a>
         </div>
       </div>
@@ -130,118 +369,174 @@ function SiteNav({ active = "home" }) {
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   SiteFooter — large name marquee + 4-col link grid + meta
+   SiteFooter
    ───────────────────────────────────────────────────────────────── */
+const FOOT_COLS = [
+  { title: "Site", links: [
+    { label: "Home", href: "index.html" },
+    { label: "Projects", href: "projects.html" },
+    { label: "Writing", href: "writing.html" },
+    { label: "Referrals", href: "rewards.html" },
+  ]},
+  { title: "Elsewhere", links: [
+    { label: "LinkedIn", href: "https://www.linkedin.com/in/urazalievf/" },
+    { label: "X", href: "https://www.x.com/urazaliev_f" },
+    { label: "GitHub", href: "https://github.com/urazalievf" },
+    { label: "Medium", href: "https://medium.feruzurazaliev.com" },
+  ]},
+  { title: "Off-grid", links: [
+    { label: "Goodreads", href: "https://www.goodreads.com/urazaliev_f" },
+    { label: "Last.fm", href: "https://www.last.fm/user/urazaliev_f" },
+    { label: "Vivino", href: "https://www.vivino.com/users/urazaliev_f" },
+    { label: "Untappd", href: "https://untappd.com/user/urazaliev_f" },
+  ]},
+  { title: "Contact", links: [
+    { label: "Email", href: "mailto:contacts@feruzurazaliev.com" },
+    { label: "Payments", href: "pay.html" },
+  ]},
+];
+
 function SiteFooter() {
-  const [time, setTime] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setTime(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-
-  const reduce = typeof window !== "undefined"
-    && window.matchMedia
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // Drive the 3D footer accent with @splinetool/runtime instead of
-  // <spline-viewer>. The viewer wrapper injects a fixed "Built with Spline"
-  // badge for free-tier scenes; the runtime renders the same scene without
-  // it, so we attribute Spline ourselves in foot-meta below.
-  const canvasRef = useRef(null);
-  useEffect(() => {
-    if (reduce) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    let app;
-    let cancelled = false;
-    import("https://cdn.jsdelivr.net/npm/@splinetool/runtime/+esm")
-      .then((mod) => {
-        if (cancelled) return;
-        app = new mod.Application(canvas);
-        return app.load("https://prod.spline.design/Lqu1KhxLD6g3YGtG/scene.splinecode");
-      })
-      .catch((err) => { console.warn("Spline runtime failed:", err); });
-    return () => {
-      cancelled = true;
-      if (app && typeof app.dispose === "function") {
-        try { app.dispose(); } catch (_e) { /* ignore */ }
-      }
-    };
-  }, [reduce]);
-
-  const fmt = time.toLocaleTimeString("en-US", {
-    hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Chicago"
-  });
-
+  const now = useClock();
+  const weather = useChicagoWeather();
   return (
-    <>
-      <footer className="site-foot">
-        {!reduce && (
-          <div className="foot-spline" aria-hidden="true">
-            <canvas ref={canvasRef} />
+    <footer className="site-foot">
+      <div className="foot-stage" aria-hidden="true">
+        <SplineScene scene="https://prod.spline.design/Lqu1KhxLD6g3YGtG/scene.splinecode" className="foot-spline" />
+      </div>
+      <div className="container">
+        <div className="foot-top">
+          <div className="foot-sign">
+            <h2>Feruz Urazaliev</h2>
+            <p>Data engineer. Write to <a href="mailto:contacts@feruzurazaliev.com">contacts@feruzurazaliev.com</a>.</p>
           </div>
-        )}
-        <div className="container">
-          <div className="foot-grid">
-            <div className="foot-col">
-              <h6>Site</h6>
+          {FOOT_COLS.map(col => (
+            <div key={col.title} className="foot-col">
+              <h3>{col.title}</h3>
               <ul>
-                <li><a href="index.html">Home</a></li>
-                <li><a href="projects.html">Projects</a></li>
-                <li><a href="writing.html">Writing</a></li>
-                <li><a href="rewards.html">Referrals</a></li>
+                {col.links.map(l => {
+                  const external = /^https?:/.test(l.href);
+                  return (
+                    <li key={l.label}>
+                      <a href={l.href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>{l.label}</a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
-            <div className="foot-col">
-              <h6>Elsewhere</h6>
-              <ul>
-                <li><a href="https://www.linkedin.com/in/urazalievf/" target="_blank" rel="noreferrer">LinkedIn ↗</a></li>
-                <li><a href="https://www.x.com/urazaliev_f" target="_blank" rel="noreferrer">Twitter / X ↗</a></li>
-                <li><a href="https://github.com/urazalievf" target="_blank" rel="noreferrer">GitHub ↗</a></li>
-                <li><a href="https://medium.feruzurazaliev.com" target="_blank" rel="noreferrer">Medium ↗</a></li>
-              </ul>
-            </div>
-            <div className="foot-col">
-              <h6>Off-grid</h6>
-              <ul>
-                <li><a href="https://www.goodreads.com/urazaliev_f" target="_blank" rel="noreferrer">Goodreads ↗</a></li>
-                <li><a href="https://www.last.fm/user/urazaliev_f" target="_blank" rel="noreferrer">Last.fm ↗</a></li>
-                <li><a href="https://www.vivino.com/users/urazaliev_f" target="_blank" rel="noreferrer">Vivino ↗</a></li>
-                <li><a href="https://untappd.com/user/urazaliev_f" target="_blank" rel="noreferrer">Untappd ↗</a></li>
-              </ul>
-            </div>
-            <div className="foot-col">
-              <h6>Contact</h6>
-              <ul>
-                <li><a href="mailto:contacts@feruzurazaliev.com">contacts@feruzurazaliev.com</a></li>
-                <li><a href="https://buy.stripe.com/5kA2bmbWr4Bm8483cc" target="_blank" rel="noreferrer">Payments ↗</a></li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="foot-meta">
-            <span>© {time.getFullYear()} — F.U.</span>
-            <span>
-              {fmt} CT · <span style={{ color: "var(--violet)" }}>● online</span>
-              {!reduce && (
-                <>
-                  {" · "}
-                  <a
-                    className="foot-credit"
-                    href="https://spline.design"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Footer scene · Spline ↗
-                  </a>
-                </>
-              )}
-            </span>
-          </div>
+          ))}
         </div>
-      </footer>
-    </>
+        <div className="foot-meta">
+          <span>© {now.getFullYear()} Feruz Urazaliev. Footer scene made in Spline.</span>
+          <span className="here">
+            <span className="live-dot" aria-hidden="true" />
+            <span className="num">
+              {formatClock(now)} CT{weather ? `, ${weather.temp}°F ${weather.label}` : ""}
+            </span>
+          </span>
+        </div>
+      </div>
+    </footer>
   );
 }
 
-Object.assign(window, { SiteNav, SiteFooter });
+/* ─────────────────────────────────────────────────────────────────
+   Page building blocks
+   ───────────────────────────────────────────────────────────────── */
+function PageHead({ crumb, title, lead, children }) {
+  return (
+    <header className="page-head settle">
+      {crumb && (
+        <a className="crumb" href={crumb.href}><Arrow dir="left" size={14} /> {crumb.label}</a>
+      )}
+      <h1>{title}</h1>
+      {lead && <p className="lead">{lead}</p>}
+      {children}
+    </header>
+  );
+}
+
+function SectionHead({ title, sub, aside, asideHref, id }) {
+  const external = asideHref && /^https?:/.test(asideHref);
+  return (
+    <div className="sec-head">
+      <h2 id={id}>{title}</h2>
+      {aside && (asideHref
+        ? <a className="sec-aside" href={asideHref} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+            {aside} <Arrow dir={external ? "out" : "right"} size={14} />
+          </a>
+        : <span className="sec-aside">{aside}</span>)}
+      {sub && <p className="sec-sub">{sub}</p>}
+    </div>
+  );
+}
+
+/* Copy-to-clipboard code chip. Sits above an offer's stretched link. */
+function CopyCode({ code }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = () => {
+    const done = () => {
+      setCopied(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(done).catch(() => {});
+    }
+  };
+  return (
+    <button type="button" className={"copy-code" + (copied ? " is-copied" : "")} onClick={copy}
+            aria-label={`Copy code ${code}`}>
+      <span className="copy-code-value num">{code}</span>
+      <span className="copy-code-state" aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+    </button>
+  );
+}
+
+/* One referral: a card, an account, or a code. The whole row opens the
+   link; the copy button (when there is a code) sits above it. */
+function OfferRow({ media = "logo", image, mark, brand, name, desc, perks = [],
+                    figureLabel, figure, figureNote, href, cta = "Open", code }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  return (
+    <article className={"offer spot reveal offer--" + media}>
+      <div className="offer-media" aria-hidden="true">
+        {image && !imgFailed
+          ? <img src={image} alt="" loading="lazy" decoding="async" onError={() => setImgFailed(true)} />
+          : <span className="offer-mark">{mark || (brand || "?").slice(0, 1)}</span>}
+      </div>
+      <div className="offer-body">
+        <p className="offer-brand">{brand}</p>
+        <h3 className="offer-name">
+          <a className="offer-link" href={href} target="_blank" rel="noreferrer">{name}</a>
+        </h3>
+        {desc && <p className="offer-desc">{desc}</p>}
+        {perks.length > 0 && (
+          <ul className="offer-perks">
+            {perks.map((p, i) => <li key={i}>{p}</li>)}
+          </ul>
+        )}
+        {code && <div className="offer-code"><CopyCode code={code} /></div>}
+      </div>
+      <div className="offer-side">
+        {figure && (
+          <div className="offer-figure">
+            {figureLabel && <span className="offer-figure-label">{figureLabel}</span>}
+            <span className="offer-amt num">{figure}</span>
+            {figureNote && <span className="offer-figure-note">{figureNote}</span>}
+          </div>
+        )}
+        <span className="offer-cta btn btn-primary btn-sm" aria-hidden="true">
+          {cta} <Arrow dir="out" size={14} />
+        </span>
+      </div>
+    </article>
+  );
+}
+
+Object.assign(window, {
+  mountApp, Arrow, SplitText, FlipWords, Ticker, SplineScene, reducedMotion, HOME_COORDS, fetchWeather, formatClock, useClock, useChicagoWeather,
+  SiteNav, SiteFooter, PageHead, SectionHead, CopyCode, OfferRow,
+});

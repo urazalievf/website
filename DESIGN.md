@@ -1,9 +1,117 @@
 # Design rules
 
-Rules the site has settled on after PR #76 (mobile-first responsive
-fixes). The `design-rules` GitHub Action checks the load-bearing ones
-on every PR. The rest live here so reviewers have something concrete
-to point at.
+How the site looks, moves and is built. The `design-rules` GitHub Action
+checks the load-bearing responsive rules on every PR; the rest live here
+so reviewers have something concrete to point at.
+
+## Building and previewing
+
+Page components are JSX, compiled to `build/*.js` by esbuild. There is
+no bundler: each page loads vendored React (`vendor/`), `site-shell.js`,
+and its own script, all `defer` + `blocking="render"`, and mounts with
+`mountApp()` (a synchronous render). The first painted frame is the
+finished page: no blank flash, no pop-in.
+
+```sh
+npm run dev     # esbuild --watch + http://127.0.0.1:8123
+npm run build   # one-off compile into build/ (git-ignored)
+```
+
+The Pages deploy compiles with the same esbuild version before upload.
+Never load Babel in the browser again; it cost about two seconds of
+blank page on every visit.
+
+## Type
+
+One typeface, self-hosted: **Instrument Sans** (variable, weight
+400–700, width 75–100), in `fonts/`. Every device renders the same
+letters; nothing falls back to Helvetica or Arial unless the font file
+fails to load.
+
+- Headlines: weight 600, slightly condensed (`font-stretch` 86–92%),
+  tracking tightens as size grows (`--tr-hero` … `--tr-h3`).
+- Body: weight 400, 16px / 1.6, `--text-2`.
+- Small text (dates, counts, sources): 13–14px, sentence case,
+  `--text-3`. No tracked all-caps labels, no numbered section stamps.
+- Numbers that line up (money, ratings, counts) get `.num` for tabular
+  figures.
+- Arrows and icons are inline SVG (`<Arrow />`), never Unicode glyphs:
+  a glyph the font lacks renders in a different typeface.
+
+## Color
+
+Defined once in `colors_and_type.css`: the original deep-space palette.
+
+| Token | Use |
+|-------|-----|
+| `--canvas` `#07070b` | page, under a slow aurora and a starfield (`body::before/::after`) |
+| `--raised` / `--raised-2` / `--raised-3` | panels, hover, pressed |
+| `--line` / `--line-strong` | borders |
+| `--text` … `--text-4` | primary, body, supporting, faint |
+| `--accent` `#8b5cff` | violet: links, buttons, live state |
+| `--amber` `#ffb454` | money figures, ratings, highlights |
+| `--ice` `#6ee7ff` | data visuals |
+
+Panels share `.surface` / `.panel`: a faint lit gradient and a top
+bevel, the old glass look without backdrop blur (blur on many panels
+made scrolling stutter). The nav is the only blurred surface.
+
+## Components
+
+`site.css` holds the shared kit: `.btn` (`-primary`, `-secondary`,
+`-ghost`, `-sm`), `.panel`, `.tag`, `.chip`, `.live-dot`,
+`.page-head`, `.sec-head`, `.fineprint`. React helpers in
+`site-shell.jsx`: `PageHead`, `SectionHead`, `OfferRow` (every referral
+row), `CopyCode`, `Arrow`. Reach for these before writing new CSS.
+
+Radii follow size: 6px tags, 10px buttons and rows, 16px panels.
+
+## Motion and effects
+
+All of it lives in `site-shell.jsx` + `site.css`, and every piece
+respects `prefers-reduced-motion` (fades only, no movement).
+
+- `SplitText`: the home headline blurs in letter by letter.
+- `.reveal`: sections rise into place the first time they scroll into
+  view (`installReveal`, one IntersectionObserver for the page).
+- `.spot`: a light follows the cursor across cards and their edges
+  (`installSpotlight`, one pointer listener; mouse only).
+- `Ticker`: numbers count up once, with tabular figures.
+- `SplineScene`: Spline 3D scenes, loaded near the viewport and stopped
+  off screen. Pinned to the 1.x runtime, which renders with WebGL; 2.x
+  needs WebGPU for these scenes and shows nothing in many browsers.
+- Socials: pointing at one lights it in its brand color and spells out
+  its name; the rest dim. Phones always show the names.
+- `.tilt-card` leans toward the cursor; `.beam` runs a light around a
+  border; `.meteors` streak behind a block; `FlipWords` cycles words;
+  primary buttons catch a sheen on hover; the hero gets one light sweep
+  on load; the nav shows reading progress (scroll-driven animation).
+- Pages cross-fade (`@view-transition`); the nav stays still.
+- The globe loads its 1.8 MB library after first paint and pauses off
+  screen. Land is ~11,000 evenly spaced dots sampled from the Natural
+  Earth country outlines (`land_dots.json`, `[lat, lng]` pairs), drawn
+  as one particle cloud.
+
+Hover changes are gated behind `(hover: hover) and (pointer: fine)`.
+Buttons scale to 0.97 on press.
+
+## Payments
+
+`pay.html` is the one place for money: Stripe (settle a bill), GitHub
+Sponsors and Patreon (the open-source apps). Home, Projects and the
+footer link there; nothing else links to the payment services directly.
+
+## Live data
+
+- **Chess.com, Last.fm, GitHub**: called from the browser (they allow it).
+  The Chess.com username is `CHESS_USER` in `globals.jsx`.
+- **Goodreads**: `scripts/fetch-live.mjs` reads Goodreads' official shelf
+  widget and writes `data/live.json`. The deploy runs it on every push
+  and every 6 hours; `npm run live` builds it locally. Chrome won't let
+  the page load that widget itself.
+- **Vivino and Untappd**: hand-updated `wine.json` and `beer.json`.
+  Neither offers a public feed; their pages are login-walled or
+  disallowed for automated reading.
 
 ## Breakpoints
 
@@ -22,7 +130,7 @@ a new value should be a deliberate, page-wide choice, not a one-off.
 | `wide`      | 1100px    | Multi-column → two-column for tiles/grids      |
 
 Every page-scoped CSS file (`home.css`, `projects.css`, `writing.css`,
-`rewards.css`, `bio.css`) must declare **at least one** rule at
+`rewards.css`) must declare **at least one** rule at
 `≤760px` so the page has *something* for tablet/mobile.
 
 `560px` and `900px` are grandfathered from code that predates PR #76
@@ -55,30 +163,23 @@ the viewport on mobile.
 Long-content containers (rows with emails, URLs, tile bodies) get
 `min-width: 0` so flex/grid children can shrink below their content
 min-size. The list is in `site.css` under the "Mobile-friendly
-defaults" comment — add to it when you introduce a new long-content
-row.
+defaults" comment; add to it when you introduce a new long-content
+row. A grid panel that holds something wide (the GitHub graph) needs
+`grid-template-columns: minmax(0, 1fr)` so its scroller can shrink.
 
 ## Viewport-bucketed scenes
 
-WebGL and canvas scenes are sized off `window.innerWidth` buckets, not
-the raw pixel value, so the canvas doesn't re-instantiate on every
-resize tick. See `pickGlobeSize` in `home.jsx` and the orb-count
-ladder (4 → 6 → 9 on tablet+, hidden below 540px).
-
-The orb field is `display: none` below the phone breakpoint. The orbs
-are sized 360–740px square with a 48px blur halo and `scale(1.2)`
-drift animations — at a 360px viewport they overflowed the document
-even with `position: fixed` + `overflow: hidden` on `.orb-field`,
-because the animation transforms and blur extend the bounding box past
-the field's clip. Mobile gets the surface gradient instead.
+WebGL scenes are sized off `window.innerWidth` buckets, not the raw
+pixel value, so the canvas isn't rebuilt on every resize tick. See
+`pickGlobeSize` in `home.jsx`.
 
 ## Mobile navigation
 
 `SiteNav` (in `site-shell.jsx`) collapses to a hamburger drawer below
 860px. The drawer locks body scroll, dismisses on Escape and on
-resize past the breakpoint, and is z-ordered below the X button so
-the close affordance stays tappable. New nav links must live in both
-the desktop list and the drawer.
+resize past the breakpoint, and is z-ordered below the close button so
+it stays tappable. Links come from one `NAV_LINKS` list, so the bar
+and the drawer can't drift apart.
 
 ## Typography that scales
 

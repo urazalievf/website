@@ -1,476 +1,231 @@
 /* =====================================================================
-   FERUZ — "GLASSWORK" DESIGN SYSTEM
-   ---------------------------------------------------------------------
-   Deep cosmic base, glass surfaces, saturated violet accent with cyan
-   secondary. One typeface throughout — Helvetica — with weight and size
-   carrying the hierarchy: bold display, regular body, tracked uppercase
-   labels for metadata.
+   Tokens, typeface and element defaults.
+
+   One typeface, self-hosted so every device renders the same letters:
+   Instrument Sans (variable: weight 400–700, width 75–100). Hierarchy
+   comes from size, weight and width, never from a second family.
+
+   Palette: the original deep-space base with a violet lead, amber for
+   money and highlights, ice blue for data.
    ===================================================================== */
 
-/* ─────────────────────────────────────────────────────────────────────
-   TOKENS
-   ───────────────────────────────────────────────────────────────────── */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-VariableFont_wdthwght.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-Italic-VariableFont_wdthwght.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
-  /* ─── COSMIC BASE (deep, slightly violet-shifted) ─── */
-  --void:        #07070b;   /* page bg, deepest */
-  --void-1:      #0c0c12;   /* primary surface */
-  --void-2:      #14141d;   /* lifted surface (behind glass) */
-  --void-3:      #1d1d29;   /* card / inset */
-  --void-4:      #2a2a3a;   /* divider strong */
-  --void-5:      #3a3a4f;   /* hairline subtle */
+  color-scheme: dark;
 
-  /* ─── LUMINOUS TEXT ─── */
-  --lumen:       #f5f4ff;   /* primary text — slight violet cast */
-  --lumen-2:     #d8d6e8;   /* sustained body */
-  --lumen-3:     #9794ad;   /* meta, captions */
-  --lumen-4:     #61607a;   /* hint text, disabled */
-  --lumen-line:  rgba(245, 244, 255, 0.08);  /* default hairline */
-  --lumen-line-strong: rgba(245, 244, 255, 0.18);
+  /* ─── Surfaces: the original deep-space base ─── */
+  --canvas:      #07070b;   /* page */
+  --raised:      #0e0e15;   /* panels */
+  --raised-2:    #15151f;   /* hover, insets, controls */
+  --raised-3:    #1d1d29;   /* pressed, selected */
+  --line:        rgba(245, 244, 255, 0.08);
+  --line-strong: rgba(245, 244, 255, 0.16);
 
-  /* ─── ACCENT — VIOLET (primary punch) ─── */
-  --violet:       #8b5cff;   /* the accent */
-  --violet-bright:#a684ff;   /* hover */
-  --violet-deep:  #6a3ee0;   /* press */
-  --violet-glow:  rgba(139, 92, 255, 0.35);
-  --violet-wash:  rgba(139, 92, 255, 0.10);
+  /* ─── Text: luminous, slightly violet ─── */
+  --text:        #f5f4ff;
+  --text-2:      #c9c7dc;
+  --text-3:      #9794ad;
+  --text-4:      #61607a;
 
-  /* ─── SECONDARY — ICE CYAN (used sparingly, for data viz / chart) ─── */
-  --ice:          #6ee7ff;
-  --ice-glow:     rgba(110, 231, 255, 0.25);
+  /* ─── Accents: violet leads, amber for money and highlights,
+         ice for data ─── */
+  --accent:        #8b5cff;
+  --accent-strong: #a684ff;
+  --accent-ink:    #ffffff;                    /* text on accent fills */
+  --accent-wash:   rgba(139, 92, 255, 0.12);
+  --accent-line:   rgba(139, 92, 255, 0.42);
+  --accent-glow:   rgba(139, 92, 255, 0.35);
+  --amber:         #ffb454;
+  --amber-wash:    rgba(255, 180, 84, 0.12);
+  --ice:           #6ee7ff;
 
-  /* ─── TERTIARY — WARM AMBER (warnings, "live" indicators) ─── */
-  --amber:        #ffb454;
-  --amber-glow:   rgba(255, 180, 84, 0.25);
+  /* ─── Status ─── */
+  --positive: #6ee7a8;
+  --negative: #ff7a85;
+  --neutral:  #c9c7dc;
 
-  /* ─── GLASS (the iOS 26 / visionOS refractive panel) ─── */
-  /* Use these together: backdrop-filter + tint + border + inner highlight */
-  --glass-tint:        rgba(255, 255, 255, 0.06);  /* base panel tint */
-  --glass-tint-strong: rgba(255, 255, 255, 0.10);  /* heavier glass */
-  --glass-tint-violet: rgba(139, 92, 255, 0.10);   /* violet-cast glass */
-  --glass-blur:        24px;
-  --glass-blur-strong: 40px;
-  --glass-saturate:    1.8;
+  /* ─── Type ─── */
+  --font: "Instrument Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
-  /* The signature refractive border — a hairline that catches light on
-     opposing corners. Now reads as a real edge bevel: bright at top-left
-     and bottom-right, dim through the middle. */
-  --glass-border:
-    linear-gradient(135deg,
-      rgba(255, 255, 255, 0.42) 0%,
-      rgba(255, 255, 255, 0.06) 28%,
-      rgba(255, 255, 255, 0.02) 50%,
-      rgba(255, 255, 255, 0.06) 72%,
-      rgba(255, 255, 255, 0.34) 100%);
+  --fs-xs:   13px;
+  --fs-sm:   14px;
+  --fs-base: 16px;
+  --fs-md:   18px;
+  --fs-lead: clamp(18px, 1.4vw, 21px);
+  --fs-h4:   clamp(18px, 1.5vw, 21px);
+  --fs-h3:   clamp(21px, 1.9vw, 26px);
+  --fs-h2:   clamp(26px, 2.8vw, 36px);
+  --fs-h1:   clamp(40px, 6vw, 76px);
+  --fs-hero: clamp(52px, 9.4vw, 136px);
 
-  --glass-border-violet:
-    linear-gradient(135deg,
-      rgba(166, 132, 255, 0.55) 0%,
-      rgba(139, 92, 255, 0.06) 30%,
-      rgba(166, 132, 255, 0.06) 70%,
-      rgba(166, 132, 255, 0.45) 100%);
+  --lh-body:  1.6;
+  --lh-snug:  1.3;
+  --lh-tight: 1.08;
+  --lh-hero:  0.94;
 
-  /* Inner highlight — a rim of bright pixels along the top edge, plus a
-     soft bottom shadow that suggests real thickness. */
-  --glass-rim-top:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.30);
-  --glass-rim-full:
-    inset 0  1px 0 0 rgba(255, 255, 255, 0.30),
-    inset  1px 0 0 0 rgba(255, 255, 255, 0.08),
-    inset -1px 0 0 0 rgba(255, 255, 255, 0.08),
-    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.20);
+  /* Headlines tighten as they grow; body text stays at the font's own
+     spacing. */
+  --tr-hero: -0.045em;
+  --tr-h1:   -0.035em;
+  --tr-h2:   -0.022em;
+  --tr-h3:   -0.012em;
 
-  /* ─── SEMANTIC ─── */
-  --bg:           var(--void);
-  --surface-1:    var(--void-1);
-  --surface-2:    var(--void-2);
-  --surface-3:    var(--void-3);
-  --fg:           var(--lumen);
-  --fg-body:      var(--lumen-2);
-  --fg-muted:     var(--lumen-3);
-  --fg-faint:     var(--lumen-4);
-  --hairline:     var(--lumen-line);
-  --hairline-strong: var(--lumen-line-strong);
-  --accent:       var(--violet);
-  --accent-fg:    #ffffff;
+  /* ─── Space (8px base) ─── */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px; --s-10: 128px;
 
-  --selection-bg: var(--violet);
-  --selection-fg: #ffffff;
+  --max-w: 1200px;
+  --measure: 64ch;
 
-  /* ─── COSMIC GLOW BACKDROPS ─── */
-  /* Big, slow violet aurora used behind hero sections. */
-  --aurora:
-    radial-gradient(70% 55% at 18% 12%, rgba(139, 92, 255, 0.22) 0%, transparent 60%),
-    radial-gradient(45% 40% at 82% 88%, rgba(110, 231, 255, 0.10) 0%, transparent 65%),
-    radial-gradient(60% 50% at 50% 100%, rgba(139, 92, 255, 0.08) 0%, transparent 70%);
-
-  /* ─── TYPE FAMILY ─── */
-  --font-sans: "Helvetica Neue", "HelveticaNeue", Helvetica, Arial, sans-serif;
-
-  /* ─── TYPE SIZES ─── */
-  --fs-mono-xs:   11px;
-  --fs-mono-sm:   13px;
-  --fs-mono-md:   14px;
-  --fs-body-sm:   14px;
-  --fs-body:      16px;
-  --fs-body-lg:   19px;
-  --fs-lead:      clamp(20px, 1.6vw, 24px);
-  --fs-h6:        18px;
-  --fs-h5:        24px;
-  --fs-h4:        clamp(28px, 2.4vw, 36px);
-  --fs-h3:        clamp(40px, 4.2vw, 64px);
-  --fs-h2:        clamp(56px, 7vw, 104px);
-  --fs-h1:        clamp(72px, 11vw, 184px);
-  --fs-mega:      clamp(120px, 22vw, 360px);
-
-  /* ─── LINE-HEIGHT / TRACKING ─── */
-  --lh-display:   0.94;
-  --lh-tight:     1.08;
-  --lh-snug:      1.25;
-  --lh-normal:    1.5;
-  --lh-mono:      1.45;
-  --tr-display:   -0.03em;
-  --tr-body:      -0.01em;
-  --tr-mono-up:   0.12em;
-  --tr-mono:      0;
-
-  --w-thin: 250; --w-regular: 400; --w-medium: 500; --w-semibold: 600; --w-bold: 700;
-
-  /* Headings and display figures */
-  --display-weight: 700;
-
-  /* ─── SPACING ─── */
-  --s-1:  4px;   --s-2: 8px;   --s-3: 16px;  --s-4: 24px;
-  --s-5: 32px;   --s-6: 48px;  --s-7: 64px;  --s-8: 96px;
-  --s-9: 128px;  --s-10: 192px;
-
-  --gutter: 28px;
-  --max-w:  1320px;
-
-  /* ─── RADII (4-6 range, with explicit larger panel + pill) ─── */
-  --r-1: 4px;     /* inputs, tags, small cards */
-  --r-2: 6px;     /* buttons, medium cards */
-  --r-3: 12px;    /* large cards, glass panels */
-  --r-4: 20px;    /* hero panels */
-  --r-5: 28px;    /* mega panels, modals */
+  /* ─── Radii: by size of the thing, not one value everywhere ─── */
+  --r-sm: 6px;     /* tags, chips */
+  --r-md: 10px;    /* buttons, inputs, list rows */
+  --r-lg: 16px;    /* panels, cards */
   --r-pill: 999px;
 
-  /* ─── BORDERS ─── */
-  --border-w:        1px;
-  --border:          var(--border-w) solid var(--hairline);
-  --border-strong:   var(--border-w) solid var(--hairline-strong);
-  --border-violet:   var(--border-w) solid var(--violet);
+  /* ─── Motion ─── */
+  --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 120ms;
+  --dur-fast:  160ms;
+  --dur-base:  240ms;
+  --dur-slow:  560ms;
 
-  /* ─── ELEVATION ─── */
-  /* Shadows here are soft and atmospheric — like glass casting a colored
-     bloom, not floating UI. */
-  --shadow-glow-violet:
-    0 8px 40px -12px var(--violet-glow),
-    0 1px 0 0 rgba(255, 255, 255, 0.06);
-  --shadow-glow-ice:
-    0 8px 40px -12px var(--ice-glow),
-    0 1px 0 0 rgba(255, 255, 255, 0.06);
-  --shadow-panel:
-    0 24px 60px -28px rgba(0, 0, 0, 0.7),
-    0 2px 8px -4px rgba(0, 0, 0, 0.5);
-  --shadow-press:
-    0 1px 0 0 rgba(255, 255, 255, 0.05) inset,
-    0 8px 24px -8px rgba(0, 0, 0, 0.6);
-
-  /* ─── MOTION ─── */
-  --ease-out:    cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --dur-quick:   140ms;
-  --dur-base:    240ms;
-  --dur-slow:    480ms;
-  --dur-aurora:  20s;
-
-  /* ─── Z ─── */
-  --z-aurora: 0; --z-base: 1; --z-glass: 5; --z-nav: 20; --z-over: 50;
+  --z-base: 1; --z-nav: 20; --z-drawer: 30;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
-   ELEMENT DEFAULTS
+   Element defaults
    ───────────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
-/* Form controls default to the UA font, not the page's */
-button, input, textarea, select { font-family: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 
-::selection { color: var(--selection-fg); background: var(--selection-bg); }
+::selection { color: var(--accent-ink); background: var(--accent); }
 
 html, body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: var(--lh-normal);
-  letter-spacing: var(--tr-body);
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-kerning: normal;
 }
 
-/* DISPLAY — bold, tight tracking. */
-h1, h2, h3, .display {
-  font-family: var(--font-sans);
-  font-weight: var(--display-weight);
-  font-style: normal;
-  line-height: var(--lh-display);
-  letter-spacing: var(--tr-display);
-  color: var(--lumen);
+h1, h2, h3, h4, h5, h6 {
   margin: 0;
+  color: var(--text);
+  font-weight: 600;
   text-wrap: balance;
 }
-h1, .display-1 { font-size: var(--fs-h1); }
-h2, .display-2 { font-size: var(--fs-h2); }
-h3, .display-3 { font-size: var(--fs-h3); }
-
-/* Italic display variant — used for a single word inside a headline */
-.italic-emph, em.display, .display em {
-  font-family: var(--font-sans);
-  font-style: italic;
-  font-weight: var(--display-weight);
+h1 {
+  font-size: var(--fs-h1);
+  line-height: 1;
+  letter-spacing: var(--tr-h1);
+  font-stretch: 92%;
 }
-
-/* SUBHEADINGS — sans, structural */
-h4, h5, h6 {
-  font-family: var(--font-sans);
-  font-weight: var(--w-medium);
+h2 {
+  font-size: var(--fs-h2);
   line-height: var(--lh-tight);
-  letter-spacing: var(--tr-body);
-  color: var(--lumen);
-  margin: 0;
+  letter-spacing: var(--tr-h2);
 }
-h4 { font-size: var(--fs-h4); }
-h5 { font-size: var(--fs-h5); }
-h6 { font-size: var(--fs-h6); }
+h3 {
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+  letter-spacing: var(--tr-h3);
+}
+h4, h5, h6 {
+  font-size: var(--fs-h4);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tr-h3);
+}
 
-/* PROSE */
-p { margin: 0; line-height: var(--lh-normal); color: var(--fg-body); text-wrap: pretty; }
+p {
+  margin: 0;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
 .lead {
   font-size: var(--fs-lead);
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 56ch;
+}
+
+/* Small supporting text: dates, counts, sources. Sentence case. */
+.meta {
+  font-size: var(--fs-xs);
   line-height: 1.4;
-  color: var(--lumen-2);
-  font-weight: var(--w-regular);
+  font-weight: 500;
+  color: var(--text-3);
 }
 
-/* LABEL / KICKER — mono uppercase, tracked, the system's metadata voice */
-.label, .kicker {
-  font-family: var(--font-sans);
-  font-size: var(--fs-mono-sm);
-  font-weight: var(--w-medium);
-  text-transform: uppercase;
-  letter-spacing: var(--tr-mono-up);
-  color: var(--fg-muted);
-}
-.label--lumen { color: var(--lumen); }
-.label--violet { color: var(--violet); }
-.label--ice { color: var(--ice); }
-
-/* INDEX — tiny mono, used as a number stamp */
-.index {
-  font-family: var(--font-sans);
-  font-size: var(--fs-mono-xs);
-  font-weight: var(--w-medium);
-  letter-spacing: var(--tr-mono-up);
-  color: var(--fg-faint);
-  text-transform: uppercase;
-}
-
-/* FIGURE / NUMERIC — for prices, balances, addresses */
-.figure {
-  font-family: var(--font-sans);
-  font-size: var(--fs-mono-md);
-  letter-spacing: 0;
+/* Figures that line up: money, ratings, counts, times. */
+.num, .figure {
   font-variant-numeric: tabular-nums;
-  color: var(--lumen);
+  font-feature-settings: "tnum" 1;
 }
 
-/* MONO INLINE / CODE */
-code, pre, .mono {
-  font-family: var(--font-sans);
-  font-size: var(--fs-mono-md);
-  letter-spacing: 0;
-  color: var(--lumen);
-}
-pre {
-  background: var(--surface-2);
-  border: var(--border);
-  padding: var(--s-3);
-  border-radius: var(--r-2);
-  overflow: auto;
-}
+em, i { font-style: italic; }
+strong, b { font-weight: 600; color: var(--text); }
 
-/* PULL QUOTE — italic, oversized */
-.pull-quote {
-  font-family: var(--font-sans);
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(28px, 3.4vw, 52px);
-  line-height: 1.18;
-  letter-spacing: -0.015em;
-  color: var(--lumen);
-  text-wrap: balance;
-}
-
-/* LINKS — luminous, hairline underline, violet on hover */
 a {
   color: inherit;
   text-decoration: none;
-  border-bottom: 1px solid currentColor;
-  transition: color var(--dur-quick) var(--ease-out),
-              border-color var(--dur-quick) var(--ease-out);
-}
-a:hover {
-  color: var(--violet-bright);
-  border-bottom-color: var(--violet-bright);
 }
 
-/* HAIRLINE */
-hr, .rule {
+/* Prose links: a quiet underline that warms to the accent. */
+.link,
+p a,
+.prose a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.link:hover,
+p a:hover,
+.prose a:hover {
+  text-decoration-color: var(--accent);
+}
+
+hr {
   border: 0;
-  border-top: var(--border);
+  border-top: 1px solid var(--line);
   margin: 0;
 }
-.rule--strong { border-top: var(--border-strong); }
-.rule--violet { border-top: var(--border-violet); }
 
-/* ─────────────────────────────────────────────────────────────────────
-   GLASS SURFACES — the system's signature
-   ───────────────────────────────────────────────────────────────────── */
-
-/* .glass — the iOS 26 "Liquid Glass" refractive panel.
-   Layers stacked from front to back:
-     1. Top-left catchlight (sun glinting off the curved edge)
-     2. Top-edge specular highlight (the bright lip of curved glass)
-     3. Base tint (the body of the glass)
-   Combined with a heavily-saturated backdrop-filter, a refractive
-   gradient border (::before), and an inset rim shadow that gives the
-   surface real thickness. */
-.glass {
-  position: relative;
-  background:
-    /* Top-left catchlight */
-    radial-gradient(120% 100% at 0% 0%,
-      rgba(255, 255, 255, 0.10) 0%,
-      rgba(255, 255, 255, 0) 50%),
-    /* Top-edge specular highlight */
-    linear-gradient(180deg,
-      rgba(255, 255, 255, 0.12) 0%,
-      rgba(255, 255, 255, 0.02) 18%,
-      transparent 38%),
-    /* Base tint */
-    var(--glass-tint);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border-radius: var(--r-3);
-  border: 1px solid transparent;
-  background-clip: padding-box;
-  box-shadow: var(--glass-rim-full), var(--shadow-panel);
-}
-/* Refractive border via a layered pseudo-element */
-.glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--glass-border);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  pointer-events: none;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
-.glass--strong {
-  background: var(--glass-tint-strong);
-  backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+code, pre, kbd {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
 }
-
-.glass--violet {
-  background: var(--glass-tint-violet);
-}
-.glass--violet::before {
-  background: var(--glass-border-violet);
-}
-
-.glass--pill   { border-radius: var(--r-pill); }
-.glass--lg     { border-radius: var(--r-4); }
-.glass--xl     { border-radius: var(--r-5); }
-
-/* Glass icon — a small refractive square used for nav/feature icons.
-   The visionOS / iOS 26 vibe: rounded-square, refractive border,
-   light catching the corner. */
-.glass-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: linear-gradient(160deg,
-    rgba(255, 255, 255, 0.10) 0%,
-    rgba(255, 255, 255, 0.02) 55%,
-    rgba(139, 92, 255, 0.08) 100%);
-  backdrop-filter: blur(16px) saturate(1.5);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  position: relative;
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.25),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-    0 8px 24px -10px rgba(139, 92, 255, 0.35);
-  color: var(--lumen);
-}
-.glass-icon::after {
-  /* the catch-light: a slim diagonal gleam on the top-left corner */
-  content: "";
-  position: absolute;
-  inset: 1px;
-  border-radius: inherit;
-  background: linear-gradient(135deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0) 30%);
-  pointer-events: none;
-}
-
-/* ─────────────────────────────────────────────────────────────────────
-   ATMOSPHERE — backgrounds for hero / featured regions
-   ───────────────────────────────────────────────────────────────────── */
-.aurora {
-  background-color: var(--void);
-  background-image: var(--aurora);
-}
-.aurora--animated {
-  background-color: var(--void);
-  background-image: var(--aurora);
-  background-size: 200% 200%;
-  animation: aurora-drift var(--dur-aurora) var(--ease-in-out) infinite alternate;
-}
-@keyframes aurora-drift {
-  0%   { background-position:   0% 0%, 100% 100%, 50% 100%; }
-  100% { background-position: 100% 50%,  20%  20%, 60%  80%; }
-}
-
-/* ─────────────────────────────────────────────────────────────────────
-   THE PUNCH — single violet element per layout
-   ───────────────────────────────────────────────────────────────────── */
-.violet      { color: var(--violet); }
-.violet-bg   { background: var(--violet); color: #ffffff; }
-.violet-glow {
-  text-shadow: 0 0 24px var(--violet-glow);
-}
-
-/* Tick — a small violet bar used as an indicator (active nav, "live") */
-.tick {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--violet);
-  box-shadow: 0 0 12px var(--violet-glow);
-  vertical-align: 0.1em;
-}
-.tick--ice   { background: var(--ice);   box-shadow: 0 0 12px var(--ice-glow); }
-.tick--amber { background: var(--amber); box-shadow: 0 0 12px var(--amber-glow); }

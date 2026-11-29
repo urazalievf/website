@@ -4,6 +4,9 @@ name: Deploy static content to Pages
 on:
   push:
     branches: ["main"]
+  # Refresh the live data (Goodreads shelves) every 6 hours.
+  schedule:
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
@@ -35,6 +38,14 @@ jobs:
           # Actions" so the workflow doesn't 404 when the repo's Pages
           # config hasn't been touched yet.
           enablement: true
+      - name: Compile page components
+        # JSX -> build/*.js. Same esbuild version as package.json; npx keeps
+        # node_modules out of the uploaded site.
+        run: npx --yes esbuild@0.25.10 *.jsx --outdir=build --minify --target=es2020 --log-level=warning
+      - name: Fetch live data
+        # Writes data/live.json. Never fails the deploy: a source that errors
+        # keeps the values already published.
+        run: node scripts/fetch-live.mjs || echo "live data skipped"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
