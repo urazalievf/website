@@ -100,6 +100,16 @@ const COUPONS = [
     href: "https://claude.ai/referral/LjsKdSqp4g?s=claude_ai",
     image: "images/logos/claude.png",
   },
+  {
+    group: "Software",
+    brand: "DeleteMe",
+    name: "Get your info off data brokers",
+    desc: "Removes your name, address, phone number and relatives from people-search and data-broker sites, then keeps checking and removes them again when they reappear.",
+    benefits: ["Requests removals for you", "Repeat scans with reports on what was found"],
+    code: "",
+    href: "https://app.joindeleteme.com/checkout?referral_code=RFR-e5663200-BOBA2Z",
+    image: "images/logos/deleteme.svg",
+  },
 
   /* TRAVEL ───────────────────────────────────────────────────────── */
   {
