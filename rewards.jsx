@@ -17,9 +17,9 @@ const LISTS = [
   },
   {
     href: "rewards-coupons.html",
-    count: 12,
+    count: 13,
     title: "Coupon codes",
-    desc: "Codes for things I use: Rakuten, Capital One Shopping, Amazon Prime, Kindle Unlimited, Audible, Uber Eats, DoorDash, Copilot, Claude, Airbnb, Uber and Lyft.",
+    desc: "Codes for things I use: Rakuten, Capital One Shopping, Amazon Prime, Kindle Unlimited, Audible, Uber Eats, DoorDash, Copilot, Claude, DeleteMe, Airbnb, Uber and Lyft.",
     cta: "See the codes",
   },
 ];

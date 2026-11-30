@@ -129,7 +129,7 @@ function Doors() {
         <div className="door-fan" aria-hidden="true">
           {FAN.map((src, i) => <img key={src} src={src} alt="" style={{ "--i": i }} loading="lazy" />)}
         </div>
-        <span className="door-go">15 cards, 4 accounts, 12 codes <Arrow /></span>
+        <span className="door-go">15 cards, 4 accounts, 13 codes <Arrow /></span>
       </a>
 
       <a className="door door--pay surface reveal" href="pay.html">
