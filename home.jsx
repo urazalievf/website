@@ -1,4 +1,4 @@
-/* global React, SiteNav, SiteFooter, mountApp, Arrow, SectionHead, SplitText, FlipWords, reducedMotion, useClock, useChicagoWeather, formatClock, LiveCounters, WireGlobe, GoodreadsQuote, Bookshelf, GitHubContributions, ListeningCarousel, ChessDossier, ChessBoard, WineCard, BeerCard */
+/* global React, SiteNav, SiteFooter, mountApp, Arrow, SectionHead, SplitText, FlipWords, reducedMotion, LISTEN_SOURCE, useClock, useChicagoWeather, formatClock, LiveCounters, WireGlobe, GoodreadsQuote, Bookshelf, GitHubContributions, ListeningCarousel, ChessDossier, ChessBoard, WineCard, BeerCard */
 const { useEffect: hUseEffect, useState: hUseState } = React;
 
 /* ── Brand glyphs for the profiles list ─────────────────────────────── */
@@ -94,7 +94,7 @@ const BUILDING = [
 ];
 
 const FAN = ["images/cards/amex-platinum.webp", "images/cards/chase-sapphire-reserve.webp", "images/cards/venture-x.webp"];
-const APP_ICONS = ["cardsvault", "askedpro", "inkrelay", "scrobblekit", "calderwyn"];
+const APP_ICONS = ["cardsvault", "askedpro", "inkrelay", "scrobblekit"];
 
 function Doors() {
   const post = useLatestPost();
@@ -103,7 +103,7 @@ function Doors() {
       <a className="door door--projects surface spot reveal tilt-card" href="projects.html">
         <div className="door-body">
           <h3>Projects</h3>
-          <p>Cards Vault, AskedPro, InkRelay, ScrobbleKit, Calderwyn, a pocket-computer OS and the pipelines behind the day job.</p>
+          <p>Cards Vault, AskedPro, InkRelay, ScrobbleKit, a pocket-computer OS and the pipelines behind the day job.</p>
         </div>
         <div className="door-icons" aria-hidden="true">
           {APP_ICONS.map((n, i) => <img key={n} src={`images/projects/${n}-icon.webp`} alt="" style={{ "--i": i }} loading="lazy" />)}
@@ -191,10 +191,11 @@ function HomeApp() {
             <h1 className="hero-name"><SplitText text="Feruz Urazaliev" delay={120} /></h1>
             <div className="settle hero-rest">
               <p className="lead hero-lead">Building data things. Metalcore on repeat. Occasionally losing at chess.</p>
-              <p className="hero-building">
-                <span className="live-dot" aria-hidden="true" /> Now building{" "}
-                <FlipWords words={BUILDING} />
-              </p>
+              <ul className="hero-now" aria-label="Right now">
+                <li><NowIcon kind="book" /><span>Reading <em>Antifragile</em> for the third time</span></li>
+                <li><NowIcon kind="pen" /><span>Drafting a small note on Spark partitioning</span></li>
+                <li><NowIcon kind="build" /><span>Building <FlipWords words={BUILDING} /></span></li>
+              </ul>
               <div className="hero-actions">
                 <a className="btn btn-primary" href="projects.html">See my work <Arrow /></a>
                 <a className="btn btn-secondary" href="#profiles">Profiles <Arrow dir="down" /></a>
@@ -202,20 +203,12 @@ function HomeApp() {
             </div>
           </div>
           <div className="hero-visual">
-            <WireGlobe key={globeSize} size={globeSize} />
+            <WireGlobe key={globeSize} size={globeSize}
+                       clock={`${formatClock(now)} CT${weather ? `, ${weather.temp}°F` : ""}`} />
           </div>
         </section>
 
-        <section className="now-section" aria-label="Right now">
-          <div className="now-line beam reveal">
-            <span className="now-label"><span className="live-dot" aria-hidden="true" /> Now</span>
-            <p className="now-text">
-              Reading <em>Antifragile</em> for the third time. Drafting a small note on Spark partitioning.
-            </p>
-            <span className="now-meta num">
-              {formatClock(now)} CT{weather ? `, ${weather.temp}°F ${weather.label}` : ""}
-            </span>
-          </div>
+        <section className="stats-section" aria-label="In numbers">
           <LiveCounters />
         </section>
 
@@ -228,44 +221,70 @@ function HomeApp() {
           <Doors />
         </section>
 
-        <section className="reveal">
-          <SectionHead title="On the nightstand" aside="Goodreads" asideHref="https://www.goodreads.com/urazaliev_f" />
-          <div className="reading">
-            <Bookshelf />
-            <GoodreadsQuote user="urazaliev_f" />
-          </div>
-        </section>
-
-        <section className="reveal">
-          <SectionHead title="Commits" aside="GitHub" asideHref="https://github.com/urazalievf" />
-          <GitHubContributions user="urazalievf" />
-        </section>
-
-        <section className="reveal">
-          <SectionHead title="On repeat" aside="Last.fm" asideHref="https://www.last.fm/user/urazaliev_f" />
-          <ListeningCarousel />
-        </section>
-
-        <section className="reveal">
-          <SectionHead title="Chess" aside="Chess.com" asideHref="https://www.chess.com/member/betepcebep"
-                       sub="Play a few moves against a small engine. It looks two moves ahead." />
-          <div className="chess-stack">
-            <ChessDossier />
-            <ChessBoard />
-          </div>
-        </section>
-
-        <section className="reveal">
-          <SectionHead title="Last pour" sub="The latest bottle on Vivino and the latest beer on Untappd." />
-          <div className="pours">
-            <WineCard />
-            <BeerCard />
+        <section className="clock">
+          <SectionHead title="Off the clock" sub="What I'm reading, playing and pouring, pulled live where the services allow it." />
+          <div className="clock-grid">
+            <Tile area="books" label="On the nightstand" source="Goodreads" href="https://www.goodreads.com/urazaliev_f">
+              <Bookshelf />
+            </Tile>
+            <Tile area="quote" label="Underlined" source="Goodreads" href="https://www.goodreads.com/urazaliev_f">
+              <GoodreadsQuote user="urazaliev_f" />
+            </Tile>
+            <Tile area="chess" label="Chess" source="Chess.com" href="https://www.chess.com/member/betepcebep">
+              <div className="chess-stack">
+                <ChessDossier />
+                <ChessBoard />
+              </div>
+            </Tile>
+            <Tile area="listen" label="On repeat" source={LISTEN_SOURCE.name} href={LISTEN_SOURCE.href}>
+              <ListeningCarousel />
+            </Tile>
+            <Tile area="wine" label="Last bottle" source="Vivino" href="https://www.vivino.com/users/urazaliev_f">
+              <WineCard />
+            </Tile>
+            <Tile area="beer" label="Last beer" source="Untappd" href="https://untappd.com/user/urazaliev_f">
+              <BeerCard />
+            </Tile>
+            <Tile area="gh" label="Commits" source="GitHub" href="https://github.com/urazalievf">
+              <GitHubContributions user="urazalievf" />
+            </Tile>
           </div>
         </section>
       </main>
 
       <SiteFooter />
     </>
+  );
+}
+
+/* A tile in the Off the clock grid: a small caption above its content. */
+function Tile({ area, label, source, href, children }) {
+  return (
+    <div className={"tile tile--" + area + " reveal"}>
+      <div className="tile-cap">
+        <span className="tile-label">{label}</span>
+        {href && (
+          <a className="tile-src" href={href} target="_blank" rel="noreferrer">
+            {source} <Arrow dir="out" size={12} />
+          </a>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function NowIcon({ kind }) {
+  const paths = {
+    book: "M3 3.5h4.5A1.5 1.5 0 0 1 9 5v8.5a1.5 1.5 0 0 0-1.5-1.5H3zM15 3.5h-4.5A1.5 1.5 0 0 0 9 5v8.5a1.5 1.5 0 0 1 1.5-1.5H15z",
+    pen: "M11.5 3.5l3 3L7 14l-3.5.5L4 11zM10 5l3 3",
+    build: "M6.5 5L3 9l3.5 4M11.5 5L15 9l-3.5 4M10 3.5l-2 11",
+  };
+  return (
+    <svg className="now-ico" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
+         strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={paths[kind]} />
+    </svg>
   );
 }
 

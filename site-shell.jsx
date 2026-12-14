@@ -308,18 +308,55 @@ function SiteNav({ active = "home" }) {
     };
   }, []);
 
+  // The highlight slides to whichever link the cursor is on and settles
+  // back on the current page when the cursor leaves.
+  const linksRef = useRef(null);
+  const [glow, setGlow] = useState(null);
+  const placeGlow = (el) => {
+    if (!el) { setGlow(null); return; }
+    setGlow({ x: el.offsetLeft, w: el.offsetWidth });
+  };
+  const restGlow = () => {
+    const el = linksRef.current && linksRef.current.querySelector(".nav-link.is-active");
+    placeGlow(el);
+  };
+  useEffect(() => {
+    restGlow();
+    // Fonts can change link widths after first paint.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(restGlow);
+    window.addEventListener("resize", restGlow);
+    return () => window.removeEventListener("resize", restGlow);
+  }, [active]);
+
+  // The pill firms up once the page scrolls under it.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; setScrolled(window.scrollY > 24); });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); };
+  }, []);
+
   return (
-    <nav className={"nav" + (open ? " is-open" : "")} aria-label="Main">
+    <nav className={"nav" + (open ? " is-open" : "") + (scrolled ? " is-scrolled" : "")} aria-label="Main">
       <div className="nav-inner">
         <a className="nav-brand" href="index.html">
           <span className="mark" aria-hidden="true">FU</span>
           <span>Feruz Urazaliev</span>
         </a>
-        <div className="nav-links" id="primary-nav">
+        <div className="nav-links" id="primary-nav" ref={linksRef} onMouseLeave={restGlow}>
+          <span className={"nav-glow" + (glow ? " is-on" : "")} aria-hidden="true"
+                style={glow ? { "--x": glow.x + "px", "--w": glow.w + "px" } : undefined} />
           {NAV_LINKS.map(l => (
             <a key={l.id} href={l.href}
                className={"nav-link" + (active === l.id ? " is-active" : "")}
-               aria-current={active === l.id ? "page" : undefined}>
+               aria-current={active === l.id ? "page" : undefined}
+               onMouseEnter={(e) => placeGlow(e.currentTarget)}
+               onFocus={(e) => placeGlow(e.currentTarget)}>
               {l.label}
             </a>
           ))}
@@ -436,6 +473,7 @@ function SiteFooter() {
           </span>
         </div>
       </div>
+      <div className="foot-mark reveal" aria-hidden="true">Feruz Urazaliev</div>
     </footer>
   );
 }

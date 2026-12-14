@@ -80,8 +80,11 @@ respects `prefers-reduced-motion` (fades only, no movement).
 - `SplineScene`: Spline 3D scenes, loaded near the viewport and stopped
   off screen. Pinned to the 1.x runtime, which renders with WebGL; 2.x
   needs WebGPU for these scenes and shows nothing in many browsers.
-- Socials: pointing at one lights it in its brand color and spells out
-  its name; the rest dim. Phones always show the names.
+- Nav: a floating glass pill. A highlight slides to the link under the
+  cursor and rests on the current page; the pill firms up once the page
+  scrolls under it, and its lower edge shows reading progress.
+- Socials: the original strip; the mark under the cursor grows to 1.2×
+  and shows its name.
 - `.tilt-card` leans toward the cursor; `.beam` runs a light around a
   border; `.meteors` streak behind a block; `FlipWords` cycles words;
   primary buttons catch a sheen on hover; the hero gets one light sweep
@@ -103,8 +106,14 @@ footer link there; nothing else links to the payment services directly.
 
 ## Live data
 
-- **Chess.com, Last.fm, GitHub**: called from the browser (they allow it).
-  The Chess.com username is `CHESS_USER` in `globals.jsx`.
+- **Chess.com, GitHub**: called from the browser (they allow it). The
+  Chess.com username is `CHESS_USER` in `globals.jsx`.
+- **Music**: ListenBrainz when `LB_USER` in `globals.jsx` is set (open API,
+  recent listens with cover art), otherwise Last.fm. Last.fm's API now
+  answers "Pro Required" for this key, so the tile falls back to a link to
+  the profile instead of showing an error.
+- **Stats strip**: shows the first four numbers that load, in order of
+  preference, so a failed source never leaves a dash.
 - **Goodreads**: `scripts/fetch-live.mjs` reads Goodreads' official shelf
   widget and writes `data/live.json`. The deploy runs it on every push
   and every 6 hours; `npm run live` builds it locally. Chrome won't let

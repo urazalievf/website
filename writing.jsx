@@ -1,9 +1,49 @@
-/* global React, SiteNav, SiteFooter, PageHead, Arrow, mountApp */
+/* global React, SiteNav, SiteFooter, PageHead, Arrow, mountApp, reducedMotion */
 const { useState: wUseState, useMemo: wUseMemo, useEffect: wUseEffect } = React;
 
 const prettyTag = (t) => t === "all" ? "All" : t.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
+/* A post's cover floats beside the cursor while you hover its row
+   (mouse only). It trails the pointer a little, eased per frame. */
+function useCoverPreview() {
+  const [src, setSrc] = wUseState(null);
+  const enabled = typeof window !== "undefined" && window.matchMedia &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches && !reducedMotion();
+  return wUseMemo(() => ({
+    src, enabled,
+    show: (s) => { if (enabled && s) setSrc(s); },
+    hide: () => setSrc(null),
+  }), [src, enabled]);
+}
+
+function CoverPreview({ api }) {
+  const ref = React.useRef(null);
+  const [shown, setShown] = wUseState(null);
+  wUseEffect(() => { if (api.src) setShown(api.src); }, [api.src]);
+  wUseEffect(() => {
+    if (!api.enabled) return;
+    let x = 0, y = 0, cx = 0, cy = 0, frame = 0, primed = false;
+    const move = (e) => { x = e.clientX; y = e.clientY; if (!primed) { cx = x; cy = y; primed = true; } };
+    const tick = () => {
+      cx += (x - cx) * 0.16;
+      cy += (y - cy) * 0.16;
+      if (ref.current) ref.current.style.transform = `translate3d(${cx + 28}px, ${cy - 90}px, 0)`;
+      frame = requestAnimationFrame(tick);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    frame = requestAnimationFrame(tick);
+    return () => { window.removeEventListener("pointermove", move); cancelAnimationFrame(frame); };
+  }, [api.enabled]);
+  if (!api.enabled) return null;
+  return (
+    <div ref={ref} className={"cover-preview" + (api.src ? " is-on" : "")} aria-hidden="true">
+      {shown && <img src={shown} alt="" />}
+    </div>
+  );
+}
+
 function WritingApp() {
+  const preview = useCoverPreview();
   const [posts, setPosts] = wUseState([]);
   const [loading, setLoading] = wUseState(true);
 
@@ -24,7 +64,11 @@ function WritingApp() {
             const words = plain.trim().split(/\s+/).filter(Boolean).length;
             // The feed sometimes carries only an excerpt; don't estimate from that.
             const read  = words >= 400 ? Math.round(words / 220) + ' min read' : '';
-            return { date, title: item.title, sum: snippet, tag, href: item.link, thumb: item.thumbnail, read };
+            // The feed's thumbnail field is empty; use the post's first image,
+            // asked from Medium's CDN at 600px wide.
+            const firstImg = ((item.content || '').match(/<img[^>]+src="([^"]+)"/) || [])[1] || '';
+            const thumb = (item.thumbnail || firstImg).replace(/\/max\/\d+\//, '/max/600/');
+            return { date, title: item.title, sum: snippet, tag, href: item.link, thumb, read };
           });
           setPosts(mapped);
         }
@@ -65,6 +109,7 @@ function WritingApp() {
         </PageHead>
 
         <section aria-label="Posts">
+          <CoverPreview api={preview} />
           <ol className="wr-list">
             {loading && Array.from({ length: 4 }).map((_, i) => (
               <li key={i} className="wr-row is-skeleton" aria-hidden="true">
@@ -74,7 +119,8 @@ function WritingApp() {
             ))}
             {visible.map((p) => (
               <li key={p.href}>
-                <a className="wr-row" href={p.href} target="_blank" rel="noreferrer">
+                <a className="wr-row" href={p.href} target="_blank" rel="noreferrer"
+                   onMouseEnter={() => preview.show(p.thumb)} onMouseLeave={preview.hide}>
                   <span className="wr-date num">{p.date}</span>
                   <span className="wr-main">
                     <span className="wr-title">{p.title}</span>

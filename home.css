@@ -66,46 +66,37 @@
 @keyframes sweep {
   to { opacity: 1; transform: rotate(-22deg) translate(0, 0) scale(1); }
 }
-.hero-building {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  color: var(--text-3);
-}
-.hero-building .flip { color: var(--text); font-weight: 600; }
-.hero-building .flip a { border-bottom: 1px solid var(--accent-line); }
-
-/* ─── Now line + stats ─── */
-.hero + .now-section { margin-top: clamp(40px, 6vw, 72px); }
-.now-line {
+/* ─── What I'm doing now, inside the hero ─── */
+.hero-now {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--s-2) var(--s-5);
-  padding: var(--s-4) var(--s-5);
-  border: 1px solid var(--accent-line);
-  border-radius: var(--r-md);
-  background: linear-gradient(90deg, var(--accent-wash), transparent 70%);
-  margin-bottom: var(--s-5);
+  gap: 10px;
 }
-.now-label {
-  display: inline-flex;
+.hero-now li {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
+  gap: 12px;
+  font-size: 15.5px;
+  color: var(--text-2);
+}
+.hero-now em { color: var(--text); }
+.hero-now .flip { color: var(--text); font-weight: 600; }
+.hero-now .flip a { border-bottom: 1px solid var(--accent-line); }
+.now-ico {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 9px;
   color: var(--accent-strong);
-  align-self: center;
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
-.now-label .live-dot { animation: live-pulse 2.4s ease-in-out infinite; }
-@keyframes live-pulse {
-  0%, 100% { box-shadow: 0 0 0 3px var(--accent-wash); }
-  50% { box-shadow: 0 0 0 7px rgba(139, 92, 255, 0); }
-}
-.now-text { color: var(--text-2); }
-.now-text em { color: var(--text); }
-.now-meta { font-size: 14px; color: var(--text-3); white-space: nowrap; }
+
+/* ─── Stats ─── */
+.hero + .stats-section { margin-top: clamp(48px, 6vw, 80px); }
 
 /* ─── Socials: the original strip ─── */
 .socials-card {
@@ -238,11 +229,10 @@
   animation-delay: calc(var(--i) * -1.2s);
   transition: translate 600ms var(--ease-out), rotate 600ms var(--ease-out);
 }
-.door-icons img:nth-child(1) { left: 4%;  top: 18%; rotate: -8deg; }
-.door-icons img:nth-child(2) { left: 22%; top: 52%; rotate: 6deg; }
-.door-icons img:nth-child(3) { left: 40%; top: 8%;  rotate: -3deg; }
-.door-icons img:nth-child(4) { left: 58%; top: 46%; rotate: 9deg; }
-.door-icons img:nth-child(5) { left: 76%; top: 14%; rotate: -6deg; }
+.door-icons img:nth-child(1) { left: 6%;  top: 16%; rotate: -8deg; }
+.door-icons img:nth-child(2) { left: 28%; top: 50%; rotate: 6deg; }
+.door-icons img:nth-child(3) { left: 50%; top: 10%; rotate: -3deg; }
+.door-icons img:nth-child(4) { left: 72%; top: 44%; rotate: 8deg; }
 @keyframes bob {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-10px); }
@@ -274,34 +264,78 @@
   }
 }
 
-/* ─── Reading row ─── */
-.reading {
+/* ─── Off the clock: one grid, tiles sized by what they hold ─── */
+.clock-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: var(--s-4);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-4);
   align-items: stretch;
 }
-
-/* ─── Last pour ─── */
-.pours {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-4);
+.tile { display: flex; flex-direction: column; min-width: 0; }
+.tile > :last-child { flex: 1; }
+.tile--books  { grid-column: span 5; }
+.tile--quote  { grid-column: span 7; }
+.tile--chess  { grid-column: span 7; }
+.tile--listen { grid-column: span 5; }
+.tile--wine   { grid-column: span 6; }
+.tile--beer   { grid-column: span 6; }
+.tile--gh     { grid-column: span 12; }
+.tile-cap {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-3);
+  margin: 0 4px 10px;
 }
+.tile-label { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+.tile-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+  transition: color var(--dur-fast) ease;
+}
+.tile-src:hover { color: var(--text); }
+
+/* Chess, compact: ratings on top, a smaller board beside the moves. */
+.tile--chess .chess-stack { display: grid; gap: var(--s-3); align-content: start; }
+.tile--chess .chess { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: var(--s-5); padding: var(--s-5); }
+.tile--chess .chess-board { max-width: 300px; }
+.tile--chess .piece { font-size: clamp(22px, 2.3vw, 30px); }
+.tile--chess .dossier { padding: var(--s-4) var(--s-5); gap: var(--s-3); }
+.tile--chess .dossier-stat dd { font-size: 22px; }
+.tile--chess .chess-moves { max-height: 200px; }
+
+.tile--quote .quote { height: 100%; }
+.tile--quote .quote-text { flex: 1; display: flex; align-items: center; }
+.tile--quote .quote-text p { font-size: clamp(24px, 2.6vw, 36px); line-height: 1.22; }
+/* The tile caption already names the source. */
+.tile .pour-src,
+.tile--books .shelf > .meta:first-child { display: none; }
+.tile .pour-count { top: clamp(20px, 2.4vw, 32px); }
+.tile--books .shelf, .tile--listen .listen, .tile--wine .pour, .tile--beer .pour { height: 100%; }
 
 /* ─── Responsive ─── */
+@media (max-width: 1100px) {
+  .tile--books, .tile--quote, .tile--wine, .tile--beer { grid-column: span 6; }
+  .tile--chess, .tile--listen, .tile--gh { grid-column: span 12; }
+}
 @media (max-width: 980px) {
   .hero { grid-template-columns: minmax(0, 1fr); }
   .hero-name { max-width: none; }
-  .reading { grid-template-columns: minmax(0, 1fr); }
   .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .door--projects { grid-column: span 2; grid-row: auto; min-height: 0; }
   .door--writing, .door--rewards { grid-column: span 1; }
   .door--pay { grid-column: span 2; }
 }
 @media (max-width: 760px) {
-  .now-line { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
-  .pours { grid-template-columns: minmax(0, 1fr); }
+  .clock-grid { grid-template-columns: minmax(0, 1fr); }
+  .tile--books, .tile--quote, .tile--chess, .tile--listen,
+  .tile--wine, .tile--beer, .tile--gh { grid-column: auto; }
+  .tile--chess .chess { grid-template-columns: minmax(0, 1fr); padding: var(--s-4); }
+  .tile--chess .chess-board { max-width: none; }
   .socials { gap: 22px; }
   .socials-card { padding: 16px 18px; }
 }
@@ -317,6 +351,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-sweep::before { animation: none; opacity: 1; transform: rotate(-22deg); }
-  .now-label .live-dot { animation: none; }
   .door-icons img, .door-fan img { transition: none; animation: none; }
 }
