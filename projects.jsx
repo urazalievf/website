@@ -44,24 +44,8 @@ const PRODUCTS = [
       { label: "Download for Mac", href: "https://github.com/urazalievf/scrobblekit/releases/latest" },
     ],
     visual: "scrobble",
-    size: "half",
+    size: "third",
     tint: "#e63680",
-  },
-  {
-    id: "calderwyn",
-    name: "Calderwyn",
-    status: "Live on Etsy",
-    icon: "images/projects/calderwyn-icon.webp",
-    line: "A shop of printable party games: bingo, trivia, charades, murder mysteries and escape rooms, delivered as instant PDFs.",
-    facts: ["64 listings for holidays, showers and office parties", "One generator builds every PDF, photo, pin and video", "$2.99 to $19.99"],
-    stack: "Python, Pillow, pikepdf",
-    links: [
-      { label: "Etsy shop", href: "https://www.etsy.com/shop/Calderwyn" },
-      { label: "Pinterest", href: "https://www.pinterest.com/calderwyn/" },
-    ],
-    visual: "calderwyn",
-    size: "half",
-    tint: "#c9a24b",
   },
   {
     id: "cardputer",
@@ -74,7 +58,7 @@ const PRODUCTS = [
     stack: "C++, ESP-IDF, PlatformIO",
     links: [{ label: "GitHub", href: "https://github.com/urazalievf/cardputer" }],
     visual: "cardputer",
-    size: "half",
+    size: "third",
     tint: "#ff7a45",
   },
   {
@@ -88,7 +72,7 @@ const PRODUCTS = [
     stack: "Swift, SwiftUI, SwiftData",
     links: [],
     visual: "week",
-    size: "half",
+    size: "third",
     tint: "#5ac8fa",
   },
 ];
@@ -243,12 +227,6 @@ function ProductVisual({ p }) {
       return <Tilt className="v-shot"><img src="images/projects/inkrelay-hero.webp" alt="" loading="lazy" decoding="async" /></Tilt>;
     case "scrobble":
       return <ScrobbleVisual />;
-    case "calderwyn":
-      return (
-        <div className="v-fan" aria-hidden="true">
-          {[1, 2, 3].map(i => <img key={i} src={`images/projects/calderwyn-${i}.webp`} alt="" loading="lazy" decoding="async" />)}
-        </div>
-      );
     case "cardputer":
       return <CardputerVisual />;
     case "week":
@@ -498,7 +476,7 @@ function ProjectsApp() {
       <main className="container">
         <PageHead
           title="Projects"
-          lead="Things I've built outside the day job: apps, a shop, an operating system for a pocket computer, and the data pipelines I build to keep my hands sharp."
+          lead="Things I've built outside the day job: apps, an operating system for a pocket computer, and the data pipelines I build to keep my hands sharp."
         />
 
         {/* Featured: Cards Vault */}

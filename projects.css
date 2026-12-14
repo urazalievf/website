@@ -125,9 +125,10 @@
 /* ─── Product bento ─── */
 .bento {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--s-4);
 }
+.proj--third { grid-column: span 2; }
 .proj {
   display: grid;
   grid-template-rows: auto 1fr;
@@ -135,7 +136,7 @@
   overflow: hidden;
 }
 .proj--wide {
-  grid-column: span 2;
+  grid-column: span 6;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   grid-template-rows: auto;
 }
@@ -166,33 +167,6 @@
   max-width: 560px;
   border-radius: 10px;
   box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-/* Calderwyn: three listings, fanned. */
-.v-fan {
-  position: relative;
-  width: 100%;
-  height: 200px;
-}
-.v-fan img {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 150px;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 10px;
-  box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.95);
-  transform: translate(-50%, -50%) rotate(calc((var(--n, 0) - 1) * 9deg)) translateX(calc((var(--n, 0) - 1) * 70px));
-  transition: transform 500ms var(--ease-out);
-}
-.v-fan img:nth-child(1) { --n: 0; }
-.v-fan img:nth-child(2) { --n: 1; z-index: 1; }
-.v-fan img:nth-child(3) { --n: 2; }
-@media (hover: hover) and (pointer: fine) {
-  .proj:hover .v-fan img {
-    transform: translate(-50%, -52%) rotate(calc((var(--n, 0) - 1) * 13deg)) translateX(calc((var(--n, 0) - 1) * 96px));
-  }
 }
 
 /* ScrobbleKit: the now-playing card and where it goes. */
@@ -479,6 +453,12 @@
 .support .door-go { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--accent-strong); }
 
 /* ─── Responsive ─── */
+@media (max-width: 1100px) {
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .proj--wide { grid-column: span 2; }
+  .proj--third { grid-column: span 1; }
+  .proj--third:last-child { grid-column: span 2; }
+}
 @media (max-width: 980px) {
   .feature { grid-template-columns: minmax(0, 1fr); }
   .proj--wide { grid-template-columns: minmax(0, 1fr); }
@@ -489,13 +469,12 @@
 }
 @media (max-width: 760px) {
   .bento { grid-template-columns: minmax(0, 1fr); }
-  .proj--wide { grid-column: auto; }
+  .proj--wide, .proj--third { grid-column: auto; }
   .v-week { flex-direction: column; }
   .timeline li { grid-template-columns: minmax(0, 1fr) auto; }
   .timeline li .meta { grid-column: 1 / -1; }
 }
 @media (max-width: 540px) {
-  .v-fan img { width: 112px; }
   .dc-list { padding: var(--s-5); }
 }
 @media (prefers-reduced-motion: reduce) {

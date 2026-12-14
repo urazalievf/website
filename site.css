@@ -5,7 +5,8 @@
    ===================================================================== */
 
 :root {
-  --nav-h: 64px;
+  --nav-h: 76px;       /* 12px gap + 52px pill + 12px gap */
+  --pill-h: 52px;
   --container-pad: clamp(16px, 4vw, 40px);
   --section-gap: clamp(72px, 9vw, 128px);
 }
@@ -54,6 +55,7 @@ body::after {
   inset: 0;
   opacity: 0.5;
   background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
     radial-gradient(1px 1px at 13% 22%, rgba(245, 244, 255, 0.6), transparent 60%),
     radial-gradient(1px 1px at 78% 14%, rgba(245, 244, 255, 0.5), transparent 60%),
     radial-gradient(1px 1px at 42% 71%, rgba(245, 244, 255, 0.5), transparent 60%),
@@ -118,88 +120,113 @@ main.container {
 }
 
 /* ─────────────────────────────────────────────────────────────────────
-   Navigation — a sticky bar. The only translucent surface on the site.
+   Navigation — a floating glass pill. A highlight slides to the link
+   under the cursor and rests on the current page.
    ───────────────────────────────────────────────────────────────────── */
 .nav {
   position: sticky;
   top: 0;
   z-index: var(--z-nav);
-}
-.nav::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgba(7, 7, 11, 0.7);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  border-bottom: 1px solid var(--line);
-  z-index: -1;
+  height: var(--nav-h);
+  display: flex;
+  align-items: center;
+  padding-inline: 12px;
+  pointer-events: none;            /* only the pill takes clicks */
 }
 .nav-inner {
+  pointer-events: auto;
   position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--s-6);
-  height: var(--nav-h);
-  max-width: calc(var(--max-w) + var(--container-pad) * 2);
+  gap: var(--s-5);
+  width: fit-content;
+  max-width: 100%;
+  height: var(--pill-h);
   margin: 0 auto;
-  padding-inline: var(--container-pad);
+  padding: 0 6px 0 8px;
+  border-radius: var(--r-pill);
+  background: rgba(16, 15, 26, 0.55);
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 32px -16px rgba(0, 0, 0, 0.8);
+  transition: background-color 300ms ease, box-shadow 300ms ease;
   view-transition-name: site-nav;
+}
+.nav.is-scrolled .nav-inner {
+  background: rgba(12, 11, 20, 0.82);
+  box-shadow:
+    inset 0 0 0 1px rgba(166, 132, 255, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 40px -16px rgba(0, 0, 0, 0.9),
+    0 0 40px -18px var(--accent-glow);
 }
 .nav-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 16px;
+  padding-right: 4px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text);
   white-space: nowrap;
 }
 .nav-brand .mark {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: radial-gradient(circle at 30% 25%, #b79bff, var(--accent) 55%, #5a33d6);
+  color: #fff;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset, 0 6px 16px -6px var(--accent-glow);
 }
 .nav-links {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
 }
+.nav-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 38px;
+  width: var(--w, 0);
+  transform: translateX(var(--x, 0));
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transition: transform 380ms var(--ease-out), width 380ms var(--ease-out), opacity 200ms ease;
+  pointer-events: none;
+}
+.nav-glow.is-on { opacity: 1; }
 .nav-link {
   position: relative;
-  font-size: 15px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  font-size: 14.5px;
   font-weight: 500;
-  color: var(--text-2);
-  padding: 8px 12px;
-  border-radius: var(--r-md);
-  transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  color: var(--text-3);
+  transition: color var(--dur-fast) ease;
 }
+.nav-link:hover,
 .nav-link.is-active { color: var(--text); }
-.nav-link.is-active::after {
-  content: "";
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: -11px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-@media (hover: hover) and (pointer: fine) {
-  .nav-link:hover { color: var(--text); background: var(--raised-2); }
-}
+.nav-link:focus-visible { outline-offset: 0; border-radius: var(--r-pill); }
 
-.nav-cta { margin-left: var(--s-2); }
+.nav-cta { height: 40px; border-radius: var(--r-pill); padding: 0 16px; }
 
 /* ─── Hamburger (below 860px) ─── */
 .nav-burger {
@@ -208,10 +235,9 @@ main.container {
   background: transparent;
   border: 0;
   padding: 0;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   margin-left: auto;
-  margin-right: -10px;
   cursor: pointer;
   color: var(--text);
   border-radius: var(--r-md);
@@ -226,9 +252,9 @@ main.container {
   background: currentColor;
   transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-fast) ease;
 }
-.nav-burger span:nth-child(1) { top: 16px; }
-.nav-burger span:nth-child(2) { top: 21.25px; }
-.nav-burger span:nth-child(3) { top: 26.5px; }
+.nav-burger span:nth-child(1) { top: 15px; }
+.nav-burger span:nth-child(2) { top: 20.25px; }
+.nav-burger span:nth-child(3) { top: 25.5px; }
 .nav-burger.is-active span:nth-child(1) { transform: translateY(5.25px) rotate(45deg); }
 .nav-burger.is-active span:nth-child(2) { opacity: 0; }
 .nav-burger.is-active span:nth-child(3) { transform: translateY(-5.25px) rotate(-45deg); }
@@ -251,11 +277,13 @@ main.container {
 .nav-drawer-panel {
   position: absolute;
   top: var(--nav-h);
-  left: 0;
-  right: 0;
-  background: var(--canvas);
-  border-bottom: 1px solid var(--line);
-  padding: var(--s-3) var(--container-pad) var(--s-6);
+  left: 12px;
+  right: 12px;
+  background: rgba(14, 13, 22, 0.96);
+  border: 1px solid var(--line-strong);
+  border-radius: 24px;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9);
+  padding: var(--s-2) var(--s-5) var(--s-5);
   transform: translateY(-8px);
   opacity: 0;
   transition: transform 320ms var(--ease-drawer), opacity 200ms ease;
@@ -300,6 +328,7 @@ main.container {
 }
 
 @media (max-width: 860px) {
+  .nav-inner { width: 100%; padding: 0 6px 0 8px; }
   .nav-inner .nav-links,
   .nav-inner .nav-cta { display: none; }
   .nav-burger { display: block; }
@@ -550,6 +579,25 @@ a.sec-aside:hover { color: var(--text); }
 .foot-spline { inset: 0; }
 .foot-spline.is-ready { opacity: 0.9; }
 .site-foot .container { position: relative; z-index: 1; }
+/* The signature: the name, huge, fading into the page edge. */
+.foot-mark {
+  position: relative;
+  z-index: 0;
+  margin: var(--s-7) 0 calc(var(--s-6) * -1 - 0.14em);
+  text-align: center;
+  white-space: nowrap;
+  font-size: min(12.2vw, 214px);
+  font-weight: 700;
+  font-stretch: 84%;
+  line-height: 0.82;
+  letter-spacing: -0.055em;
+  background: linear-gradient(180deg, rgba(196, 178, 255, 0.5) 0%, rgba(139, 92, 255, 0.18) 55%, rgba(139, 92, 255, 0) 92%);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+  user-select: none;
+  pointer-events: none;
+}
 .foot-top {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
@@ -737,13 +785,14 @@ a.sec-aside:hover { color: var(--text); }
 
 /* Reading progress along the bottom of the nav. */
 @supports (animation-timeline: scroll()) {
-  .nav::after {
+  .nav-inner::after {
     content: "";
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 2px;
+    left: 22px;
+    right: 22px;
+    bottom: 0;
+    height: 1.5px;
+    border-radius: 2px;
     transform-origin: 0 50%;
     background: linear-gradient(90deg, var(--accent), var(--ice));
     animation: read-progress linear both;

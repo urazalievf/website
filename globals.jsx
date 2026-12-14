@@ -54,7 +54,7 @@ const LISTEN_PERIODS = [
   { id: "overall", label: "All time" },
 ];
 
-function ListeningCarousel() {
+function LastfmListening() {
   const [view, setView]       = gUseState("recent");
   const [period, setPeriod]   = gUseState("1month");
   const [items, setItems]     = gUseState([]);
@@ -158,6 +158,7 @@ function ListeningCarousel() {
   }, [view, period, inView]);
 
   const isTop = view !== "recent";
+  if (failed && items.length === 0) return <ListenFallback />;
 
   return (
     <div className="listen panel" ref={wrapRef}>
@@ -193,10 +194,8 @@ function ListeningCarousel() {
             <span className="lr-text"><span className="sk sk-1" /><span className="sk sk-2" /></span>
           </div>
         ))}
-        {!loading && items.length === 0 && (
-          <p className="listen-empty">
-            {failed ? "Last.fm didn't answer. Try again in a minute." : "Nothing in this range yet. Pick a longer one."}
-          </p>
+        {!loading && items.length === 0 && !failed && (
+          <p className="listen-empty">Nothing in this range yet. Pick a longer one.</p>
         )}
         {items.map(l => (
           <a key={l.id} className={"listen-row" + (l.now ? " is-now" : "")}
@@ -220,6 +219,80 @@ function ListeningCarousel() {
       </div>
     </div>
   );
+}
+
+
+/* ListenBrainz (open API, no key). ScrobbleKit sends every Apple Music
+   play there. Set the username to switch the tile over. */
+const LB_USER = "";
+const LISTEN_SOURCE = LB_USER
+  ? { name: "ListenBrainz", href: `https://listenbrainz.org/user/${LB_USER}/` }
+  : { name: "Last.fm", href: `https://www.last.fm/user/${LASTFM_USER}` };
+
+function ListenFallback() {
+  return (
+    <div className="listen listen--fallback panel">
+      <span className="wave" aria-hidden="true">
+        {Array.from({ length: 36 }).map((_, i) => <i key={i} style={{ "--i": i }} />)}
+      </span>
+      <p>Every song I play in Apple Music is logged by ScrobbleKit. The full history lives on {LISTEN_SOURCE.name}.</p>
+      <a className="btn btn-secondary btn-sm" href={LISTEN_SOURCE.href} target="_blank" rel="noreferrer">
+        Open {LISTEN_SOURCE.name} <Arrow dir="out" size={14} />
+      </a>
+    </div>
+  );
+}
+
+function ListenBrainzListens() {
+  const [items, setItems] = gUseState(null);
+  gUseEffect(() => {
+    let live = true;
+    fetch(`https://api.listenbrainz.org/1/user/${encodeURIComponent(LB_USER)}/listens?count=10`)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error("lb " + r.status))))
+      .then(d => {
+        const rows = (d?.payload?.listens || []).map((l, i) => {
+          const tm = l.track_metadata || {};
+          const m = tm.mbid_mapping || {};
+          return {
+            id: (l.listened_at || i) + "-" + i,
+            title: tm.track_name || "Untitled",
+            subtitle: tm.artist_name || "",
+            cover: m.caa_release_mbid && m.caa_id ? `https://coverartarchive.org/release/${m.caa_release_mbid}/${m.caa_id}-250.jpg` : "",
+            trailing: relativeTime(l.listened_at),
+            url: m.recording_mbid ? `https://musicbrainz.org/recording/${m.recording_mbid}` : LISTEN_SOURCE.href,
+          };
+        });
+        if (live) setItems(rows);
+      })
+      .catch(() => { if (live) setItems([]); });
+    return () => { live = false; };
+  }, []);
+  if (items && items.length === 0) return <ListenFallback />;
+  return (
+    <div className="listen panel">
+      <div className="listen-list">
+        {(items || []).map(l => (
+          <a key={l.id} className="listen-row" href={l.url} target="_blank" rel="noreferrer">
+            <span className="lr-rank num" />
+            <span className="lr-cover" aria-hidden="true">
+              {l.cover
+                ? <img src={l.cover} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+                : <span className="lr-fallback">{l.title.slice(0, 1).toUpperCase()}</span>}
+            </span>
+            <span className="lr-text">
+              <span className="lr-title">{l.title}</span>
+              {l.subtitle && <span className="lr-sub">{l.subtitle}</span>}
+            </span>
+            <span className="lr-trailing num">{l.trailing}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ListeningCarousel() {
+  return LB_USER ? <ListenBrainzListens /> : <LastfmListening />;
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -748,36 +821,41 @@ function Bookshelf() {
 function LiveCounters() {
   const chess = useChess();
   const gr = useGoodreads();
-  const [scrobbles, setScrobbles] = gUseState(null);
+  const [scrobbles, setScrobbles] = gUseState(undefined);
+  const [gh, setGh] = gUseState(undefined);
+  const [settled, setSettled] = gUseState(false);
+
   gUseEffect(() => {
+    const t = setTimeout(() => setSettled(true), 2500);
     fetch(`https://ws.audioscrobbler.com/2.0/?method=user.getinfo&user=${LASTFM_USER}&api_key=${LASTFM_API_KEY}&format=json`)
       .then(r => r.json())
-      .then(d => { const n = parseInt(d?.user?.playcount, 10); if (n) setScrobbles(n); })
-      .catch(() => {});
+      .then(d => { const n = parseInt(d?.user?.playcount, 10); setScrobbles(n || null); })
+      .catch(() => setScrobbles(null));
+    fetch("https://github-contributions-api.jogruber.de/v4/urazalievf?y=last").then(r => r.json())
+      .then(d => setGh(d?.total?.lastYear ?? null)).catch(() => setGh(null));
+    return () => clearTimeout(t);
   }, []);
 
-  const counters = [
+  // In order of preference; the strip shows the first four with a value.
+  const candidates = [
     { key: "medium", n: 2400, lbl: "Followers on Medium", href: "https://medium.feruzurazaliev.com" },
-    chess && (chess.rapid || chess.blitz)
-      ? { key: "chess", n: chess.rapid || chess.blitz, lbl: chess.rapid ? "Rapid rating on Chess.com" : "Blitz rating on Chess.com", href: chess.url }
-      : { key: "github", n: null, lbl: "Contributions on GitHub this year", href: "https://github.com/urazalievf", gh: true },
-    { key: "goodreads", n: gr ? gr.readCount : null, lbl: "Books read, per Goodreads", href: GR_PROFILE },
-    { key: "lastfm", n: scrobbles, lbl: "Tracks scrobbled on Last.fm", href: `https://www.last.fm/user/${LASTFM_USER}` },
+    { key: "chess", n: chess ? (chess.rapid || chess.blitz) : (chess === null && settled ? null : undefined),
+      lbl: "Rapid rating on Chess.com", href: `https://www.chess.com/member/${CHESS_USER}` },
+    { key: "books", n: gr ? gr.readCount : (settled ? null : undefined), lbl: "Books read, per Goodreads", href: GR_PROFILE },
+    { key: "scrobbles", n: scrobbles, lbl: "Tracks scrobbled on Last.fm", href: `https://www.last.fm/user/${LASTFM_USER}` },
+    { key: "github", n: gh, lbl: "Contributions on GitHub this year", href: "https://github.com/urazalievf" },
+    { key: "wines", n: 17, lbl: "Wines rated on Vivino", href: "https://www.vivino.com/users/urazaliev_f" },
+    { key: "beers", n: 39, lbl: "Check-ins on Untappd", href: "https://untappd.com/user/urazaliev_f" },
   ];
-  const [gh, setGh] = gUseState(null);
-  gUseEffect(() => {
-    if (!counters[1].gh) return;
-    fetch("https://github-contributions-api.jogruber.de/v4/urazalievf?y=last").then(r => r.json())
-      .then(d => setGh(d?.total?.lastYear ?? null)).catch(() => {});
-  }, [counters[1].gh]);
-  if (counters[1].gh) counters[1].n = gh;
+  const waiting = candidates.some(c => c.n === undefined) && !settled;
+  const shown = candidates.filter(c => c.n != null).slice(0, 4);
 
   return (
-    <dl className="stats reveal">
-      {counters.map(c => (
+    <dl className={"stats reveal" + (waiting ? " is-waiting" : "")}>
+      {(waiting ? candidates.slice(0, 4) : shown).map(c => (
         <div key={c.key} className="stat">
           <dt>{c.lbl}</dt>
-          <dd><a href={c.href} target="_blank" rel="noreferrer"><Ticker value={c.n} /></a></dd>
+          <dd><a href={c.href} target="_blank" rel="noreferrer"><Ticker value={waiting ? null : c.n} /></a></dd>
         </div>
       ))}
     </dl>
@@ -810,7 +888,7 @@ function loadGlobeLib() {
   return globeLibPromise;
 }
 
-function WireGlobe({ size = 420 }) {
+function WireGlobe({ size = 420, clock }) {
   const wrapRef  = gUseRef(null);
   const mountRef = gUseRef(null);
   const globeRef = gUseRef(null);
@@ -950,7 +1028,6 @@ function WireGlobe({ size = 420 }) {
     located: visitor || "Located",
     denied: "Location off",
   }[locState];
-  const utc = formatClock(new Date(), "UTC");
 
   return (
     <figure className={"globe" + (ready ? " is-ready" : "") + (failed ? " is-failed" : "")} ref={wrapRef}>
@@ -962,7 +1039,7 @@ function WireGlobe({ size = 420 }) {
             <span className={"live-dot" + (locState === "located" ? "" : " is-off")} aria-hidden="true" />
             {locLabel}
           </button>
-          <span className="globe-utc num">UTC {utc}</span>
+          {clock && <span className="globe-utc num">{clock}</span>}
         </figcaption>
       </div>
     </figure>
@@ -996,9 +1073,6 @@ function GoodreadsQuote({ user = "urazaliev_f" }) {
         <span className="quote-actions">
           <span className="meta num">{idx + 1} of {TALEB_QUOTES.length}</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={next}>Next quote</button>
-          <a className="btn btn-ghost btn-sm" href={`https://www.goodreads.com/${user}`} target="_blank" rel="noreferrer">
-            Goodreads <Arrow dir="out" size={14} />
-          </a>
         </span>
       </figcaption>
     </figure>
@@ -1086,6 +1160,6 @@ function GitHubContributions({ user = "urazalievf" }) {
 }
 
 Object.assign(window, {
-  ListeningCarousel, ChessBoard, ChessDossier, WineCard, BeerCard, Bookshelf,
+  LISTEN_SOURCE, ListeningCarousel, ChessBoard, ChessDossier, WineCard, BeerCard, Bookshelf,
   LiveCounters, WireGlobe, GoodreadsQuote, GitHubContributions,
 });
