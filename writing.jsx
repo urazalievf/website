@@ -152,10 +152,10 @@ function WritingApp() {
           <div className="wr-next">
             <h2>In the drafts</h2>
             <ul>
-              <li className="is-active"><span className="live-dot" aria-hidden="true" />A long one on Spark partitioning</li>
-              <li>Tasting notes from the Kakheti 2023 vintage</li>
-              <li>A re-read of <em>Skin in the Game</em></li>
-              <li>A short list of unfashionable opinions</li>
+              <li className="is-active"><span className="live-dot" aria-hidden="true" /><span>A long one on Spark partitioning</span></li>
+              <li><span>Tasting notes from the Kakheti 2023 vintage</span></li>
+              <li><span>A re-read of <em>Skin in the Game</em></span></li>
+              <li><span>A short list of unfashionable opinions</span></li>
             </ul>
           </div>
         </section>

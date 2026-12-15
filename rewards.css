@@ -1,49 +1,151 @@
 /* =====================================================================
    Referrals — the hub (rewards.html) and the three lists: cards,
    banking, coupons. Loaded after site.css.
+
+   Every offer is drawn as a ticket: the body says what it is, a
+   perforated stub holds the offer and the button, and two notches are
+   punched where the stub would tear off.
    ===================================================================== */
 
-/* ─── Hub: three lists ─── */
-.routes {
+/* ─── Hub: one tall door for the cards, two for banks and coupons ─── */
+.hub {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: var(--s-4);
 }
-.route {
+.hub-card {
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
+  gap: var(--s-6);
   padding: clamp(22px, 2.4vw, 32px);
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
-.route-count {
-  font-size: clamp(40px, 4.4vw, 56px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: var(--text);
+.hub-card--cards { grid-row: span 2; }
+/* The fan takes the free space above the text and sits in its middle. */
+.hub-fan {
+  --w: 50%;
+  aspect-ratio: 2.05;
+  margin-block: auto;
 }
-.route h2 {
+.hub-text {
+  display: grid;
+  gap: var(--s-3);
+  margin-top: auto;
+}
+.hub-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+}
+.hub-title h2 {
   font-size: var(--fs-h3);
   letter-spacing: var(--tr-h3);
-  margin-top: var(--s-2);
 }
-.route p { flex: 1; }
-.route-foot {
+.hub-card p { max-width: 54ch; }
+.hub-go {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: var(--s-3);
+  margin-top: var(--s-2);
   font-size: 15px;
   font-weight: 600;
   color: var(--accent-strong);
 }
+.hub-go .arrow { transition: transform var(--dur-base) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
-  .route:hover { border-color: var(--line-strong); background: var(--raised-2); }
+  .hub-card:hover { border-color: var(--line-strong); background: var(--raised-2); }
+  .hub-card:hover .hub-go .arrow { transform: translateX(3px); }
 }
+
+/* ─── A hand of cards, fanned from a pivot below the middle one ─── */
+.card-fan {
+  --w: 44%;          /* one card's width, as a share of the fan */
+  --spread: 8deg;    /* turn between neighbours */
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2.3;
+}
+.card-fan img {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: var(--w);
+  aspect-ratio: 1.586;
+  object-fit: cover;
+  border-radius: 5.5% / 8.7%;
+  translate: -50% 0;
+  rotate: calc(var(--i) * var(--spread));
+  transform-origin: 50% 260%;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 22px 40px -18px rgba(0, 0, 0, 0.95);
+  transition: rotate var(--dur-slow) var(--ease-out), translate var(--dur-slow) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hub-card:hover .card-fan { --spread: 11deg; }
+  .hub-card:hover .card-fan img { translate: -50% -5%; }
+}
+.head-fan {
+  --w: 58%;
+  --spread: 10deg;
+  width: clamp(300px, 30vw, 420px);
+  aspect-ratio: 1.9;
+}
+
+/* ─── A wall of brand tiles ─── */
+.logo-wall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.logo-wall li {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 18px -10px rgba(0, 0, 0, 0.9);
+}
+.logo-wall img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Thirteen coupon brands: two even rows of seven and six, at any width. */
+.logo-wall--7 {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 40px));
+}
+.logo-wall--7 li { width: auto; height: auto; aspect-ratio: 1; }
+.logo-wall--lg { gap: 12px; }
+.logo-wall--lg li { width: 64px; height: 64px; border-radius: 16px; }
+
+/* ─── Page head with a picture on the right (the three lists) ─── */
+.page-head--art {
+  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--s-6) var(--s-8);
+}
+.page-head-text { max-width: 760px; }
+.head-logos {
+  display: grid;
+  grid-template-columns: repeat(5, 48px);
+  gap: 10px;
+  padding-bottom: var(--s-2);
+}
+.head-logos li { width: 48px; height: 48px; border-radius: 12px; }
+.logo-wall--lg.head-logos { grid-template-columns: repeat(3, 84px); gap: 14px; }
+.logo-wall--lg.head-logos li { width: 84px; height: 84px; border-radius: 20px; }
 
 /* ─── List toolbar ─── */
 .list-bar {
@@ -56,32 +158,73 @@
 }
 .filters { display: flex; gap: 6px; flex-wrap: wrap; }
 .list-bar .meta { font-size: 14px; }
+.list-bar .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13.5px;
+}
+.chip-n { color: var(--text-4); font-weight: 600; }
+.chip.is-on .chip-n { color: inherit; opacity: 0.7; }
+nav.list-bar { margin-bottom: var(--s-7); }
 
-/* ─── Offer rows ─── */
+/* ─── Offers: the ticket ─── */
 .offers {
   display: grid;
   gap: var(--s-3);
 }
 .offer {
+  --pad: clamp(20px, 2.2vw, 28px);
+  --stub: 232px;
+  --notch: 9px;
   position: relative;
   display: grid;
-  grid-template-columns: 148px minmax(0, 1fr) 220px;
-  gap: clamp(16px, 2.4vw, 32px);
+  grid-template-columns: 148px minmax(0, 1fr) var(--stub);
+  column-gap: clamp(16px, 2.4vw, 32px);
   align-items: start;
-  padding: clamp(20px, 2.2vw, 28px);
+  padding: var(--pad);
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
-.offer--logo { grid-template-columns: 64px minmax(0, 1fr) 220px; }
+.offer--logo { grid-template-columns: 64px minmax(0, 1fr) var(--stub); }
+
+/* The notches, punched where the stub meets the body. --perf is measured
+   by the row (useTicketNotches): an x when the stub is on the right, a y
+   when it sits underneath. */
+.offer[data-stub="right"] {
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--perf) 0, #0000 96%, #000),
+    radial-gradient(circle var(--notch) at var(--perf) 100%, #0000 96%, #000);
+          mask:
+    radial-gradient(circle var(--notch) at var(--perf) 0, #0000 96%, #000),
+    radial-gradient(circle var(--notch) at var(--perf) 100%, #0000 96%, #000);
+  -webkit-mask-composite: source-in;
+          mask-composite: intersect;
+}
+.offer[data-stub="bottom"] {
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--perf), #0000 96%, #000),
+    radial-gradient(circle var(--notch) at 100% var(--perf), #0000 96%, #000);
+          mask:
+    radial-gradient(circle var(--notch) at 0 var(--perf), #0000 96%, #000),
+    radial-gradient(circle var(--notch) at 100% var(--perf), #0000 96%, #000);
+  -webkit-mask-composite: source-in;
+          mask-composite: intersect;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .offer:hover { border-color: var(--line-strong); background: var(--raised-2); }
+  .offer:hover .offer-side { background: rgba(139, 92, 255, 0.1); }
   .offer:hover .offer-cta { background: var(--accent-strong); }
 }
+/* The mask clips anything outside the edge, so the focus ring sits inside. */
 .offer:has(.offer-link:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: -2px;
 }
 .offer-link:focus-visible { outline: none; }
 
@@ -155,17 +298,32 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.offer-code { margin-top: var(--s-3); }
 
+/* The stub: runs the full height of the row, out to its edge. */
 .offer-side {
-  display: grid;
-  justify-items: end;
-  align-content: space-between;
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   gap: var(--s-5);
-  height: 100%;
-  text-align: right;
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;
+  padding: var(--pad);
+  background: rgba(139, 92, 255, 0.055);
+  border-radius: 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0;
+  transition: background-color var(--dur-fast) ease;
 }
-.offer-figure { display: grid; justify-items: end; gap: 4px; }
+/* The perforation, between the two notches. */
+.offer-side::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--notch) + 6px);
+  bottom: calc(var(--notch) + 6px);
+  left: -1px;
+  width: 2px;
+  background: radial-gradient(circle, rgba(245, 244, 255, 0.3) 0.9px, transparent 1.3px) 0 0 / 2px 7px repeat-y;
+}
+.offer-figure { display: grid; gap: 4px; }
 .offer-figure-label,
 .offer-figure-note { font-size: 13px; color: var(--text-3); }
 .offer-amt {
@@ -175,7 +333,49 @@
   letter-spacing: -0.025em;
   color: var(--text);
 }
+.offer-code {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.offer-stub-note { font-size: 14px; color: var(--text-3); }
 .offer-cta { pointer-events: none; }
+.offer-side > .offer-cta { align-self: stretch; }
+
+/* Stub underneath: coupon tiles always, the other rows on narrow screens.
+   One recipe, used in both places below. */
+.offer--tile {
+  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+}
+.offer--tile .offer-media img,
+.offer--tile .offer-mark { width: 56px; height: 56px; border-radius: 13px; }
+.offer--tile .offer-perks { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.offer--tile .offer-side {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  margin: var(--s-5) calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  padding: var(--s-4) var(--pad) var(--pad);
+  border-radius: 0 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px);
+}
+.offer--tile .offer-side::before {
+  top: -1px;
+  bottom: auto;
+  left: calc(var(--notch) + 6px);
+  right: calc(var(--notch) + 6px);
+  width: auto;
+  height: 2px;
+  background: radial-gradient(circle, rgba(245, 244, 255, 0.3) 0.9px, transparent 1.3px) 0 0 / 7px 2px repeat-x;
+}
+.offer--tile .offer-side > .offer-cta { align-self: auto; margin-left: auto; }
+
+/* Coupons: two tiles a row; an odd one out takes the whole row. */
+.offers--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.offers--grid > .offer:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* ─── Copy code ─── */
 .copy-code {
@@ -232,38 +432,63 @@
 }
 .note-line span { display: inline-flex; align-items: center; gap: 8px; }
 
+@media (prefers-reduced-motion: reduce) {
+  .card-fan img,
+  .hub-go .arrow { transition: none; }
+}
+
 /* ─── Responsive ─── */
 @media (max-width: 980px) {
-  .routes { grid-template-columns: minmax(0, 1fr); }
+  .hub { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-card--cards { grid-row: auto; grid-column: 1 / -1; }
+  .hub-fan { max-width: 560px; margin-inline: auto; }
+
   .offer,
-  .offer--logo {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
+  .offer--logo { grid-template-columns: auto minmax(0, 1fr); }
   .offer--card .offer-media img,
   .offer--card .offer-mark { width: 112px; }
+
+  /* The stub drops under the body: the same recipe as a coupon tile. */
   .offer-side {
     grid-column: 1 / -1;
-    grid-auto-flow: column;
-    justify-content: space-between;
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    justify-items: start;
-    text-align: left;
-    height: auto;
-    padding-top: var(--s-4);
-    border-top: 1px solid var(--line);
+    gap: var(--s-3) var(--s-4);
+    margin: var(--s-5) calc(-1 * var(--pad)) calc(-1 * var(--pad));
+    padding: var(--s-4) var(--pad) var(--pad);
+    border-radius: 0 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px);
   }
-  .offer-figure { justify-items: start; }
+  .offer-side::before {
+    top: -1px;
+    bottom: auto;
+    left: calc(var(--notch) + 6px);
+    right: calc(var(--notch) + 6px);
+    width: auto;
+    height: 2px;
+    background: radial-gradient(circle, rgba(245, 244, 255, 0.3) 0.9px, transparent 1.3px) 0 0 / 7px 2px repeat-x;
+  }
+  .offer-side > .offer-cta { align-self: auto; margin-left: auto; }
+}
+@media (max-width: 860px) {
+  .page-head--art { grid-template-columns: minmax(0, 1fr); }
+  .page-head-art { display: none; }
+}
+@media (max-width: 760px) {
+  .hub { grid-template-columns: minmax(0, 1fr); }
+  .offers--grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .offer-perks { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 540px) {
   .offer,
-  .offer--logo { grid-template-columns: minmax(0, 1fr); }
+  .offer--logo,
+  .offer--tile { grid-template-columns: minmax(0, 1fr); }
   .offer-media { place-items: start; }
   .offer--card .offer-media img,
   .offer--card .offer-mark { width: 120px; }
   .offer--logo .offer-media img,
   .offer--logo .offer-mark { width: 52px; height: 52px; border-radius: 12px; }
-  .offer-side { grid-column: auto; }
+  .offer-body { margin-top: var(--s-3); }
 }

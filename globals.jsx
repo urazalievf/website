@@ -34,17 +34,28 @@ const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ─────────────────────────────────────────────────────────────────
-   ListeningCarousel — Last.fm recent tracks and top charts.
+   On repeat: what I'm playing, from Last.fm. A now-playing card (the
+   cover in front of a record that spins while the song is live), then
+   recent plays or the top charts for a time range.
+
+   Since 1 December 2026 Last.fm answers every API call except
+   scrobbling with error 33 ("Pro Required") unless the key's owner has
+   Last.fm Pro. LASTFM_API_KEY must come from a Pro account
+   (https://www.last.fm/api/accounts). Without one the tile shows its
+   offline card and the console says why.
    ───────────────────────────────────────────────────────────────── */
 const LASTFM_API_KEY = "f0bfcc59305e8b9c3fe9793bf524fb86";  // public read-only key
 const LASTFM_USER    = "urazaliev_f";
+const LASTFM_HOME    = `https://www.last.fm/user/${LASTFM_USER}`;
 const LASTFM_REFRESH_MS = 60_000;
+// Last.fm's grey star placeholder, served when it has no picture.
+const LASTFM_BLANK = "2a96cbd8b46e442fc41c2b86b821562f";
 
 const LISTEN_VIEWS = [
-  { id: "recent",  label: "Recent",      method: "user.getrecenttracks", limit: 10 },
-  { id: "artists", label: "Top artists", method: "user.gettopartists",   limit: 10 },
-  { id: "albums",  label: "Top albums",  method: "user.gettopalbums",    limit: 10 },
-  { id: "tracks",  label: "Top tracks",  method: "user.gettoptracks",    limit: 10 },
+  { id: "recent",  label: "Recent" },
+  { id: "artists", label: "Artists", method: "user.gettopartists", path: ["topartists", "artist"], art: "artist" },
+  { id: "albums",  label: "Albums",  method: "user.gettopalbums",  path: ["topalbums", "album"],   art: "album" },
+  { id: "tracks",  label: "Tracks",  method: "user.gettoptracks",  path: ["toptracks", "track"],   art: "song" },
 ];
 const LISTEN_PERIODS = [
   { id: "7day",    label: "7 days" },
@@ -54,114 +65,258 @@ const LISTEN_PERIODS = [
   { id: "overall", label: "All time" },
 ];
 
+class LastfmError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+
+async function lastfm(method, params = {}) {
+  if (!LASTFM_API_KEY) throw new LastfmError(0, "no API key set");
+  const q = new URLSearchParams({ method, user: LASTFM_USER, api_key: LASTFM_API_KEY, format: "json", ...params });
+  const r = await fetch(`https://ws.audioscrobbler.com/2.0/?${q}`);
+  const data = await r.json().catch(() => null);
+  if (!data || data.error) throw new LastfmError(data?.error || r.status, data?.message || `HTTP ${r.status}`);
+  return data;
+}
+
+function pickArt(images) {
+  if (!Array.isArray(images)) return "";
+  for (const size of ["extralarge", "large", "medium", "small"]) {
+    const url = images.find(im => im.size === size)?.["#text"];
+    if (url && !url.includes(LASTFM_BLANK)) return url;
+  }
+  return "";
+}
+
+// Last.fm often has no cover, and never an artist photo: ask iTunes,
+// once per name for the life of the page.
+const ART_CACHE = new Map();
+function lookupArt(kind, title, artist) {
+  const term = kind === "artist" ? title : `${artist} ${title}`;
+  const key = kind + ":" + term.toLowerCase();
+  if (!ART_CACHE.has(key)) {
+    const entity = kind === "song" ? "song" : "album";
+    const attr = kind === "artist" ? "&attribute=artistTerm" : "";
+    ART_CACHE.set(key, fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=${entity}${attr}&limit=1`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => (d?.results?.[0]?.artworkUrl100 || "").replace("100x100bb", "300x300bb"))
+      .catch(() => ""));
+  }
+  return ART_CACHE.get(key);
+}
+async function withArt(items, kind) {
+  await Promise.all(items.map(async (m) => { if (!m.cover) m.cover = await lookupArt(kind, m.title, m.subtitle); }));
+  return items;
+}
+
+function mapRecent(data) {
+  return (data?.recenttracks?.track || []).map((t, i) => {
+    const now = t["@attr"]?.nowplaying === "true";
+    return {
+      id: `${t.url || t.name}-${t.date?.uts || "now"}-${i}`,
+      title: t.name || "Untitled",
+      subtitle: t.artist?.["#text"] || t.artist?.name || "",
+      album: t.album?.["#text"] || "",
+      cover: pickArt(t.image),
+      now,
+      when: now ? null : Number(t.date?.uts) || null,
+      url: t.url || LASTFM_HOME,
+    };
+  });
+}
+function mapTop(view, data) {
+  const v = LISTEN_VIEWS.find(x => x.id === view);
+  const raw = data?.[v.path[0]]?.[v.path[1]] || [];
+  return raw.map((t, i) => ({
+    id: `${view}-${t.url || t.name}-${i}`,
+    title: t.name || "Untitled",
+    subtitle: view === "artists" ? "" : (t.artist?.name || t.artist?.["#text"] || ""),
+    cover: pickArt(t.image),
+    plays: Number(t.playcount) || 0,
+    rank: i + 1,
+    url: t.url || LASTFM_HOME,
+  }));
+}
+
+function reportListenError(err) {
+  if (err?.code === 33) console.warn("On repeat: Last.fm answered error 33 (Pro Required). LASTFM_API_KEY must belong to an account with Last.fm Pro.");
+  else console.warn("On repeat: Last.fm failed:", err?.message || err);
+}
+
+// Recent plays: fetched when the tile nears the screen, then every
+// minute while it stays there.
+function useLastfmRecent(active) {
+  const [state, setState] = gUseState({ items: null, error: null });
+  gUseEffect(() => {
+    if (!active) return;
+    let live = true;
+    const pull = () => lastfm("user.getrecenttracks", { limit: 7 })
+      .then(d => withArt(mapRecent(d), "song"))
+      .then(items => { if (live) setState({ items, error: null }); })
+      .catch(error => { if (live) { reportListenError(error); setState(s => ({ items: s.items, error })); } });
+    pull();
+    const id = setInterval(pull, LASTFM_REFRESH_MS);
+    return () => { live = false; clearInterval(id); };
+  }, [active]);
+  return state;
+}
+
+const TOP_CACHE = new Map();
+function useLastfmTop(view, period) {
+  const key = view + ":" + period;
+  const [state, setState] = gUseState({ key: "", items: null, error: null });
+  gUseEffect(() => {
+    if (view === "recent") return;
+    const v = LISTEN_VIEWS.find(x => x.id === view);
+    if (!TOP_CACHE.has(key)) {
+      TOP_CACHE.set(key, lastfm(v.method, { period, limit: 6 }).then(d => withArt(mapTop(view, d), v.art)));
+      TOP_CACHE.get(key).catch(() => TOP_CACHE.delete(key));
+    }
+    let live = true;
+    TOP_CACHE.get(key)
+      .then(items => { if (live) setState({ key, items, error: null }); })
+      .catch(error => { if (live) setState({ key, items: [], error }); });
+    return () => { live = false; };
+  }, [key]);
+  return state.key === key ? state : { key, items: null, error: null };
+}
+
+function useLastfmProfile(active) {
+  const [info, setInfo] = gUseState(null);
+  gUseEffect(() => {
+    if (!active) return;
+    let live = true;
+    lastfm("user.getinfo")
+      .then(d => {
+        const u = d?.user;
+        if (live && u) setInfo({ plays: Number(u.playcount) || 0, since: Number(u.registered?.unixtime || u.registered?.["#text"]) || 0 });
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [active]);
+  return info;
+}
+
+const cssUrl = (u) => (u ? `url("${u.replace(/"/g, "%22")}")` : undefined);
+const initialOf = (s) => (s || "?").trim().slice(0, 1).toUpperCase();
+
+/* The featured play: a cover in front of a record. */
+function NowPlaying({ item }) {
+  if (!item) {
+    return (
+      <div className="np is-skeleton" aria-hidden="true">
+        <span className="np-art"><span className="np-disc" /><span className="np-cover" /></span>
+        <span className="np-meta"><span className="sk sk-1" /><span className="sk sk-2" /></span>
+      </div>
+    );
+  }
+  return (
+    <a className={"np" + (item.now ? " is-live" : "")} href={item.url} target="_blank" rel="noreferrer"
+       style={item.cover ? { "--art": cssUrl(item.cover) } : undefined}>
+      <span className="np-art" aria-hidden="true">
+        <span className="np-disc"><span className="np-label" /></span>
+        <span className="np-cover">
+          {item.cover
+            ? <img src={item.cover} alt="" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+            : <span className="lr-fallback">{initialOf(item.title)}</span>}
+        </span>
+      </span>
+      <span className="np-meta">
+        <span className="np-status">
+          {item.now
+            ? <><span className="eq" aria-hidden="true"><i /><i /><i /></span>Playing now</>
+            : <>Last played {relativeTime(item.when)}</>}
+        </span>
+        <span className="np-title">{item.title}</span>
+        {item.subtitle && <span className="np-artist">{item.subtitle}</span>}
+        {item.album && item.album !== item.title && <span className="np-album">{item.album}</span>}
+      </span>
+    </a>
+  );
+}
+
+function ListenRow({ item, max }) {
+  const top = item.rank != null;
+  return (
+    <li>
+      <a className="listen-row" href={item.url} target="_blank" rel="noreferrer">
+        {top && <span className="lr-rank num">{item.rank}</span>}
+        <span className="lr-cover" aria-hidden="true">
+          {item.cover
+            ? <img src={item.cover} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+            : <span className="lr-fallback">{initialOf(item.title)}</span>}
+        </span>
+        <span className="lr-text">
+          <span className="lr-title">{item.title}</span>
+          {item.subtitle && <span className="lr-sub">{item.subtitle}</span>}
+          {top && max > 0 && <span className="lr-bar" aria-hidden="true"><i style={{ "--w": item.plays / max }} /></span>}
+        </span>
+        <span className="lr-trailing num">
+          {top ? `${item.plays.toLocaleString()} plays` : relativeTime(item.when)}
+        </span>
+      </a>
+    </li>
+  );
+}
+
+function ListenSkeleton({ rows = 5 }) {
+  return Array.from({ length: rows }).map((_, i) => (
+    <li key={i} aria-hidden="true">
+      <span className="listen-row is-skeleton">
+        <span className="lr-cover" />
+        <span className="lr-text"><span className="sk sk-1" /><span className="sk sk-2" /></span>
+      </span>
+    </li>
+  ));
+}
+
+/* No live feed: the same card, idle, pointing at the full history. */
+function ListenOffline() {
+  return (
+    <div className="listen listen--offline panel">
+      <div className="np is-idle">
+        <span className="np-art" aria-hidden="true">
+          <span className="np-disc"><span className="np-label" /></span>
+          <span className="np-cover"><span className="np-note">♪&#xFE0E;</span></span>
+        </span>
+        <span className="np-meta">
+          <span className="np-status">Off air</span>
+          <span className="np-title">The live feed isn't loading right now</span>
+          <span className="np-artist">Every song I play is scrobbled to {LISTEN_SOURCE.name}, with the full history and charts.</span>
+        </span>
+      </div>
+      <span className="wave" aria-hidden="true">
+        {Array.from({ length: 36 }).map((_, i) => <i key={i} style={{ "--i": i }} />)}
+      </span>
+      <a className="btn btn-secondary btn-sm" href={LISTEN_SOURCE.href} target="_blank" rel="noreferrer">
+        Open {LISTEN_SOURCE.name} <Arrow dir="out" size={14} />
+      </a>
+    </div>
+  );
+}
+
 function LastfmListening() {
-  const [view, setView]       = gUseState("recent");
-  const [period, setPeriod]   = gUseState("1month");
-  const [items, setItems]     = gUseState([]);
-  const [loading, setLoading] = gUseState(true);
-  const [failed, setFailed]   = gUseState(false);
   const wrapRef = gUseRef(null);
   const inView = useInView(wrapRef);
+  const [started, setStarted] = gUseState(false);
+  gUseEffect(() => { if (inView) setStarted(true); }, [inView]);
+  const [view, setView] = gUseState("recent");
+  const [period, setPeriod] = gUseState("1month");
+  const recent = useLastfmRecent(started && inView);
+  const top = useLastfmTop(view, period);
+  const profile = useLastfmProfile(started);
 
-  gUseEffect(() => {
-    if (!LASTFM_API_KEY) { setLoading(false); return; }
-    const v = LISTEN_VIEWS.find(x => x.id === view);
-    if (!v) return;
-    let cancelled = false;
-    setLoading(true);
-
-    const pickImg = (arr) => {
-      if (!Array.isArray(arr)) return "";
-      for (const sz of ["extralarge", "large", "medium", "small"]) {
-        const m = arr.find(im => im.size === sz);
-        if (m && m["#text"]) return m["#text"];
-      }
-      return "";
-    };
-
-    async function pull() {
-      try {
-        const params = [
-          `method=${v.method}`,
-          `user=${encodeURIComponent(LASTFM_USER)}`,
-          `api_key=${LASTFM_API_KEY}`,
-          `limit=${v.limit}`,
-          `format=json`,
-        ];
-        if (view !== "recent") params.push(`period=${period}`);
-        const r = await fetch(`https://ws.audioscrobbler.com/2.0/?${params.join("&")}`);
-        if (!r.ok) throw new Error("lastfm " + r.status);
-        const data = await r.json();
-
-        let raw = [];
-        if (view === "recent")  raw = data?.recenttracks?.track || [];
-        if (view === "artists") raw = data?.topartists?.artist  || [];
-        if (view === "albums")  raw = data?.topalbums?.album    || [];
-        if (view === "tracks")  raw = data?.toptracks?.track    || [];
-        if (cancelled) return;
-
-        const fallbackUrl = `https://www.last.fm/user/${LASTFM_USER}`;
-        const mapped = raw.map((t, i) => {
-          if (view === "recent") {
-            const nowPlaying = t["@attr"]?.nowplaying === "true";
-            return {
-              id: (t.url || t.name) + "-" + i,
-              title: t.name || "Untitled",
-              subtitle: t.artist?.["#text"] || t.artist?.name || "",
-              cover: pickImg(t.image),
-              now: nowPlaying,
-              trailing: nowPlaying ? "Playing now" : relativeTime(t.date?.uts),
-              url: t.url || fallbackUrl,
-              rank: null,
-            };
-          }
-          return {
-            id: (t.url || t.name) + "-" + i,
-            title: t.name || "Untitled",
-            subtitle: view === "artists" ? "" : (t.artist?.name || t.artist?.["#text"] || ""),
-            cover: pickImg(t.image),
-            now: false,
-            trailing: `${Number(t.playcount || 0).toLocaleString()} plays`,
-            url: t.url || fallbackUrl,
-            rank: i + 1,
-          };
-        });
-
-        // Last.fm artwork is often blank; fill the gaps from iTunes.
-        const needArt = mapped.filter(m => !m.cover);
-        if (needArt.length) {
-          const found = await Promise.all(needArt.map(async (m) => {
-            try {
-              const q = encodeURIComponent(view === "artists" ? m.title : `${m.subtitle} ${m.title}`);
-              const ent = view === "artists" ? "musicArtist" : view === "albums" ? "album" : "song";
-              const r2 = await fetch(`https://itunes.apple.com/search?term=${q}&entity=${ent}&limit=1`);
-              if (!r2.ok) return [m.id, ""];
-              const d2 = await r2.json();
-              const art = d2?.results?.[0]?.artworkUrl100;
-              return [m.id, art ? art.replace("100x100bb", "200x200bb") : ""];
-            } catch { return [m.id, ""]; }
-          }));
-          const lookup = Object.fromEntries(found);
-          mapped.forEach(m => { if (lookup[m.id]) m.cover = lookup[m.id]; });
-        }
-
-        if (!cancelled) { setItems(mapped); setFailed(false); setLoading(false); }
-      } catch (err) {
-        if (!cancelled) { setFailed(true); setLoading(false); }
-      }
-    }
-
-    pull();
-    // Only the recent list changes minute to minute, and only poll while visible.
-    const id = view === "recent" && inView ? setInterval(pull, LASTFM_REFRESH_MS) : null;
-    return () => { cancelled = true; if (id) clearInterval(id); };
-  }, [view, period, inView]);
+  if (recent.error && !recent.items) return <ListenOffline />;
 
   const isTop = view !== "recent";
-  if (failed && items.length === 0) return <ListenFallback />;
+  const head = recent.items?.[0] || null;
+  const rows = isTop ? top.items : recent.items ? recent.items.slice(1) : null;
+  const max = isTop && rows?.length ? rows[0].plays : 0;
+  const since = profile?.since ? new Date(profile.since * 1000).getFullYear() : null;
 
   return (
     <div className="listen panel" ref={wrapRef}>
+      <NowPlaying item={head} />
+
       <div className="listen-controls">
         <div className="segmented" role="tablist" aria-label="Listening view">
           {LISTEN_VIEWS.map(v => (
@@ -173,7 +328,7 @@ function LastfmListening() {
           ))}
         </div>
         {isTop && (
-          <div className="listen-periods" aria-label="Time range">
+          <div className="listen-periods" role="group" aria-label="Time range">
             {LISTEN_PERIODS.map(p => (
               <button key={p.id} type="button"
                       className={"chip" + (period === p.id ? " is-on" : "")}
@@ -186,37 +341,20 @@ function LastfmListening() {
         )}
       </div>
 
-      <div className={"listen-list" + (loading && items.length ? " is-loading" : "")}>
-        {loading && items.length === 0 && Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="listen-row is-skeleton" aria-hidden="true">
-            <span className="lr-rank" />
-            <span className="lr-cover" />
-            <span className="lr-text"><span className="sk sk-1" /><span className="sk sk-2" /></span>
-          </div>
-        ))}
-        {!loading && items.length === 0 && !failed && (
-          <p className="listen-empty">Nothing in this range yet. Pick a longer one.</p>
+      <ol className={"listen-list" + (isTop ? " listen-list--top" : "")}>
+        {rows === null && <ListenSkeleton />}
+        {rows && rows.map(l => <ListenRow key={l.id} item={l} max={max} />)}
+        {rows && rows.length === 0 && (
+          <li className="listen-empty">{top.error ? "This chart didn't load. Try another range." : "Nothing in this range yet. Pick a longer one."}</li>
         )}
-        {items.map(l => (
-          <a key={l.id} className={"listen-row" + (l.now ? " is-now" : "")}
-             href={l.url} target="_blank" rel="noreferrer">
-            <span className="lr-rank num">
-              {l.rank != null ? l.rank : l.now ? <span className="eq" aria-label="Playing now"><i /><i /><i /></span> : null}
-            </span>
-            <span className="lr-cover" aria-hidden="true">
-              {l.cover
-                ? <img src={l.cover} alt="" loading="lazy" decoding="async"
-                       onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
-                : <span className="lr-fallback">{(l.title || "?").trim().slice(0, 1).toUpperCase()}</span>}
-            </span>
-            <span className="lr-text">
-              <span className="lr-title">{l.title}</span>
-              {l.subtitle && <span className="lr-sub">{l.subtitle}</span>}
-            </span>
-            <span className={"lr-trailing num" + (l.now ? " is-now" : "")}>{l.trailing}</span>
-          </a>
-        ))}
-      </div>
+      </ol>
+
+      {profile && profile.plays > 0 && (
+        <p className="listen-foot">
+          <span><span className="num">{profile.plays.toLocaleString()}</span> scrobbles{since ? ` since ${since}` : ""}</span>
+          <a href={LASTFM_HOME} target="_blank" rel="noreferrer">Full history <Arrow dir="out" size={12} /></a>
+        </p>
+      )}
     </div>
   );
 }
@@ -227,27 +365,13 @@ function LastfmListening() {
 const LB_USER = "";
 const LISTEN_SOURCE = LB_USER
   ? { name: "ListenBrainz", href: `https://listenbrainz.org/user/${LB_USER}/` }
-  : { name: "Last.fm", href: `https://www.last.fm/user/${LASTFM_USER}` };
-
-function ListenFallback() {
-  return (
-    <div className="listen listen--fallback panel">
-      <span className="wave" aria-hidden="true">
-        {Array.from({ length: 36 }).map((_, i) => <i key={i} style={{ "--i": i }} />)}
-      </span>
-      <p>Every song I play in Apple Music is logged by ScrobbleKit. The full history lives on {LISTEN_SOURCE.name}.</p>
-      <a className="btn btn-secondary btn-sm" href={LISTEN_SOURCE.href} target="_blank" rel="noreferrer">
-        Open {LISTEN_SOURCE.name} <Arrow dir="out" size={14} />
-      </a>
-    </div>
-  );
-}
+  : { name: "Last.fm", href: LASTFM_HOME };
 
 function ListenBrainzListens() {
   const [items, setItems] = gUseState(null);
   gUseEffect(() => {
     let live = true;
-    fetch(`https://api.listenbrainz.org/1/user/${encodeURIComponent(LB_USER)}/listens?count=10`)
+    fetch(`https://api.listenbrainz.org/1/user/${encodeURIComponent(LB_USER)}/listens?count=7`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error("lb " + r.status))))
       .then(d => {
         const rows = (d?.payload?.listens || []).map((l, i) => {
@@ -257,8 +381,10 @@ function ListenBrainzListens() {
             id: (l.listened_at || i) + "-" + i,
             title: tm.track_name || "Untitled",
             subtitle: tm.artist_name || "",
+            album: tm.release_name || "",
             cover: m.caa_release_mbid && m.caa_id ? `https://coverartarchive.org/release/${m.caa_release_mbid}/${m.caa_id}-250.jpg` : "",
-            trailing: relativeTime(l.listened_at),
+            now: false,
+            when: l.listened_at,
             url: m.recording_mbid ? `https://musicbrainz.org/recording/${m.recording_mbid}` : LISTEN_SOURCE.href,
           };
         });
@@ -267,26 +393,13 @@ function ListenBrainzListens() {
       .catch(() => { if (live) setItems([]); });
     return () => { live = false; };
   }, []);
-  if (items && items.length === 0) return <ListenFallback />;
+  if (items && items.length === 0) return <ListenOffline />;
   return (
     <div className="listen panel">
-      <div className="listen-list">
-        {(items || []).map(l => (
-          <a key={l.id} className="listen-row" href={l.url} target="_blank" rel="noreferrer">
-            <span className="lr-rank num" />
-            <span className="lr-cover" aria-hidden="true">
-              {l.cover
-                ? <img src={l.cover} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
-                : <span className="lr-fallback">{l.title.slice(0, 1).toUpperCase()}</span>}
-            </span>
-            <span className="lr-text">
-              <span className="lr-title">{l.title}</span>
-              {l.subtitle && <span className="lr-sub">{l.subtitle}</span>}
-            </span>
-            <span className="lr-trailing num">{l.trailing}</span>
-          </a>
-        ))}
-      </div>
+      <NowPlaying item={items ? items[0] : null} />
+      <ol className="listen-list">
+        {items ? items.slice(1).map(l => <ListenRow key={l.id} item={l} max={0} />) : <ListenSkeleton />}
+      </ol>
     </div>
   );
 }
@@ -1085,6 +1198,13 @@ function GoodreadsQuote({ user = "urazaliev_f" }) {
 function GitHubContributions({ user = "urazalievf" }) {
   const [data, setData] = gUseState(null);
   const [failed, setFailed] = gUseState(false);
+  const scrollRef = gUseRef(null);
+
+  // On a narrow screen the year scrolls sideways; start at the recent end.
+  gUseEffect(() => {
+    const el = scrollRef.current;
+    if (el && data) el.scrollLeft = el.scrollWidth;
+  }, [data]);
 
   gUseEffect(() => {
     const ctrl = new AbortController();
@@ -1129,7 +1249,7 @@ function GitHubContributions({ user = "urazalievf" }) {
       <p className="gh-total">
         {loading ? "Loading contributions" : <><span className="num">{total.toLocaleString("en-US")}</span> contributions in the last year</>}
       </p>
-      <div className="gh-scroll">
+      <div className="gh-scroll" ref={scrollRef}>
         <div className="gh-grid-wrap">
           <div className="gh-months" aria-hidden="true">
             {monthLabels.map((m, i) => <span key={i}>{m}</span>)}

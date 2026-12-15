@@ -28,8 +28,9 @@ One typeface, self-hosted: **Instrument Sans** (variable, weight
 letters; nothing falls back to Helvetica or Arial unless the font file
 fails to load.
 
-- Headlines: weight 600, slightly condensed (`font-stretch` 86–92%),
-  tracking tightens as size grows (`--tr-hero` … `--tr-h3`).
+- Headlines: weight 600 at the font's normal width. Never set
+  `font-stretch` below 100%: condensed letters read as stretched
+  vertically. Tracking tightens as size grows (`--tr-hero` … `--tr-h3`).
 - Body: weight 400, 16px / 1.6, `--text-2`.
 - Small text (dates, counts, sources): 13–14px, sentence case,
   `--text-3`. No tracked all-caps labels, no numbered section stamps.
@@ -52,6 +53,11 @@ Defined once in `colors_and_type.css`: the original deep-space palette.
 | `--amber` `#ffb454` | money figures, ratings, highlights |
 | `--ice` `#6ee7ff` | data visuals |
 
+The one ornament is the tile band (`TileBand`, `.tile-band`): a 6px
+thread of violet eight-point stars under the home hero and along the
+footer's top edge. Keep it that thin; don't add other decoration
+around it.
+
 Panels share `.surface` / `.panel`: a faint lit gradient and a top
 bevel, the old glass look without backdrop blur (blur on many panels
 made scrolling stutter). The nav is the only blurred surface.
@@ -61,8 +67,19 @@ made scrolling stutter). The nav is the only blurred surface.
 `site.css` holds the shared kit: `.btn` (`-primary`, `-secondary`,
 `-ghost`, `-sm`), `.panel`, `.tag`, `.chip`, `.live-dot`,
 `.page-head`, `.sec-head`, `.fineprint`. React helpers in
-`site-shell.jsx`: `PageHead`, `SectionHead`, `OfferRow` (every referral
-row), `CopyCode`, `Arrow`. Reach for these before writing new CSS.
+`site-shell.jsx`: `PageHead` (pass `art` for a picture beside the
+title), `SectionHead`, `OfferRow` (every referral row), `CopyCode`,
+`CardFan`, `LogoWall`, `Arrow`. Reach for these before writing new CSS.
+
+Referrals are tickets. `OfferRow` draws each offer with a perforated
+stub that holds the offer (or the code) and the button, and two notches
+punched where the stub meets the body. The stub sits on the right on
+wide screens and underneath on narrow ones (`layout="tile"` keeps it
+underneath, as on the coupon grid). The row measures where its stub
+landed and places the notches there, so don't position them by hand.
+The referrals hub uses the same real pictures as the list pages: a
+`CardFan` of card images and `LogoWall`s of brand tiles. Use images
+from `images/cards` and `images/logos`, never made-up brands.
 
 Radii follow size: 6px tags, 10px buttons and rows, 16px panels.
 
@@ -82,13 +99,20 @@ respects `prefers-reduced-motion` (fades only, no movement).
   needs WebGPU for these scenes and shows nothing in many browsers.
 - Nav: a floating glass pill. A highlight slides to the link under the
   cursor and rests on the current page; the pill firms up once the page
-  scrolls under it, and its lower edge shows reading progress.
+  scrolls under it, and its lower edge shows reading progress. Every
+  item inside the pill (FU monogram, links, Subscribe) is 40px tall with a
+  6px inset, so the CTA sits nested in the bar instead of boxed on it.
 - Socials: the original strip; the mark under the cursor grows to 1.2×
   and shows its name.
-- `.tilt-card` leans toward the cursor; `.beam` runs a light around a
-  border; `.meteors` streak behind a block; `FlipWords` cycles words;
-  primary buttons catch a sheen on hover; the hero gets one light sweep
-  on load; the nav shows reading progress (scroll-driven animation).
+- On repeat (Last.fm): a now-playing card (cover in front of a record
+  that spins while a song is live), then recent plays or top charts
+  with play-count bars. Since 1 December 2026 Last.fm answers read
+  calls with error 33 unless `LASTFM_API_KEY` (in `globals.jsx`)
+  belongs to an account with Last.fm Pro; without one the tile shows
+  its off-air card.
+- `FlipWords` cycles words; primary buttons catch a sheen on hover; the
+  hero gets one light sweep on load; the nav shows reading progress
+  (scroll-driven animation).
 - Pages cross-fade (`@view-transition`); the nav stays still.
 - The globe loads its 1.8 MB library after first paint and pauses off
   screen. Land is ~11,000 evenly spaced dots sampled from the Natural

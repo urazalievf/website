@@ -222,6 +222,11 @@ function Arrow({ dir = "right", size = 16 }) {
   );
 }
 
+/* A thin ornamental strip of eight-point stars (see .tile-band in site.css). */
+function TileBand({ className = "" }) {
+  return <div className={"tile-band " + className} aria-hidden="true" />;
+}
+
 /* ─────────────────────────────────────────────────────────────────
    Chicago time + weather, shared by the home hero and the footer.
    ───────────────────────────────────────────────────────────────── */
@@ -312,6 +317,15 @@ function SiteNav({ active = "home" }) {
   // back on the current page when the cursor leaves.
   const linksRef = useRef(null);
   const [glow, setGlow] = useState(null);
+  // The first placement happens without a transition; after that the
+  // highlight slides between links.
+  const [glowLive, setGlowLive] = useState(false);
+  useEffect(() => {
+    if (!glow || glowLive) return;
+    let b = 0;
+    const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => setGlowLive(true)); });
+    return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
+  }, [glow, glowLive]);
   const placeGlow = (el) => {
     if (!el) { setGlow(null); return; }
     setGlow({ x: el.offsetLeft, w: el.offsetWidth });
@@ -349,7 +363,7 @@ function SiteNav({ active = "home" }) {
           <span>Feruz Urazaliev</span>
         </a>
         <div className="nav-links" id="primary-nav" ref={linksRef} onMouseLeave={restGlow}>
-          <span className={"nav-glow" + (glow ? " is-on" : "")} aria-hidden="true"
+          <span className={"nav-glow" + (glow ? " is-on" : "") + (glowLive ? "" : " is-instant")} aria-hidden="true"
                 style={glow ? { "--x": glow.x + "px", "--w": glow.w + "px" } : undefined} />
           {NAV_LINKS.map(l => (
             <a key={l.id} href={l.href}
@@ -438,6 +452,7 @@ function SiteFooter() {
   const weather = useChicagoWeather();
   return (
     <footer className="site-foot">
+      <TileBand />
       <div className="foot-stage" aria-hidden="true">
         <SplineScene scene="https://prod.spline.design/Lqu1KhxLD6g3YGtG/scene.splinecode" className="foot-spline" />
       </div>
@@ -481,15 +496,24 @@ function SiteFooter() {
 /* ─────────────────────────────────────────────────────────────────
    Page building blocks
    ───────────────────────────────────────────────────────────────── */
-function PageHead({ crumb, title, lead, children }) {
-  return (
-    <header className="page-head settle">
+function PageHead({ crumb, title, lead, children, art }) {
+  const text = (
+    <>
       {crumb && (
         <a className="crumb" href={crumb.href}><Arrow dir="left" size={14} /> {crumb.label}</a>
       )}
       <h1>{title}</h1>
       {lead && <p className="lead">{lead}</p>}
       {children}
+    </>
+  );
+  if (!art) return <header className="page-head settle">{text}</header>;
+  /* With art: the text keeps its measure on the left, the picture sits
+     to its right (and drops away on small screens). */
+  return (
+    <header className="page-head page-head--art settle">
+      <div className="page-head-text">{text}</div>
+      <div className="page-head-art" aria-hidden="true">{art}</div>
     </header>
   );
 }
@@ -533,13 +557,59 @@ function CopyCode({ code }) {
   );
 }
 
-/* One referral: a card, an account, or a code. The whole row opens the
-   link; the copy button (when there is a code) sits above it. */
-function OfferRow({ media = "logo", image, mark, brand, name, desc, perks = [],
-                    figureLabel, figure, figureNote, href, cta = "Open", code }) {
-  const [imgFailed, setImgFailed] = useState(false);
+/* A hand of real card images, fanned from a pivot below the middle card.
+   The middle card sits on top; the spread widens on hover (site CSS). */
+function CardFan({ cards, className = "" }) {
+  const mid = (cards.length - 1) / 2;
   return (
-    <article className={"offer spot reveal offer--" + media}>
+    <div className={"card-fan " + className} style={{ "--n": cards.length }}>
+      {cards.map((src, i) => (
+        <img key={src} src={src} alt="" loading="lazy" decoding="async"
+             style={{ "--i": i - mid, zIndex: cards.length - Math.abs(Math.round(i - mid)) }} />
+      ))}
+    </div>
+  );
+}
+
+/* A small wall of brand tiles (images/logos are pre-cropped squares). */
+function LogoWall({ logos, className = "" }) {
+  return (
+    <ul className={"logo-wall " + className}>
+      {logos.map(src => <li key={src}><img src={src} alt="" loading="lazy" decoding="async" /></li>)}
+    </ul>
+  );
+}
+
+/* Punches the ticket's two notches where the stub meets the body. The stub
+   sits to the right on wide screens and under the body on narrow ones, so
+   the row measures where it ended up instead of guessing in CSS. */
+function useTicketNotches(rowRef, stubRef) {
+  useEffect(() => {
+    const row = rowRef.current, stub = stubRef.current;
+    if (!row || !stub || typeof ResizeObserver === "undefined") return;
+    const place = () => {
+      const below = stub.offsetTop > 8;
+      row.dataset.stub = below ? "bottom" : "right";
+      /* +1 for the row's border: offsets start inside it, masks outside. */
+      row.style.setProperty("--perf", ((below ? stub.offsetTop : stub.offsetLeft) + 1) + "px");
+    };
+    const ro = new ResizeObserver(place);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, []);
+}
+
+/* One referral, built like a ticket: the body says what it is, the
+   perforated stub holds the offer (or the code) and the button. The whole
+   row opens the link; the copy button sits above that link. */
+function OfferRow({ media = "logo", image, mark, brand, name, desc, perks = [],
+                    figureLabel, figure, figureNote, href, cta = "Open", code, stubNote, layout = "row" }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const rowRef = useRef(null);
+  const stubRef = useRef(null);
+  useTicketNotches(rowRef, stubRef);
+  return (
+    <article ref={rowRef} className={"offer spot reveal offer--" + media + " offer--" + layout}>
       <div className="offer-media" aria-hidden="true">
         {image && !imgFailed
           ? <img src={image} alt="" loading="lazy" decoding="async" onError={() => setImgFailed(true)} />
@@ -556,9 +626,8 @@ function OfferRow({ media = "logo", image, mark, brand, name, desc, perks = [],
             {perks.map((p, i) => <li key={i}>{p}</li>)}
           </ul>
         )}
-        {code && <div className="offer-code"><CopyCode code={code} /></div>}
       </div>
-      <div className="offer-side">
+      <div ref={stubRef} className="offer-side">
         {figure && (
           <div className="offer-figure">
             {figureLabel && <span className="offer-figure-label">{figureLabel}</span>}
@@ -566,6 +635,13 @@ function OfferRow({ media = "logo", image, mark, brand, name, desc, perks = [],
             {figureNote && <span className="offer-figure-note">{figureNote}</span>}
           </div>
         )}
+        {code && (
+          <div className="offer-code">
+            <span className="offer-figure-label">Code</span>
+            <CopyCode code={code} />
+          </div>
+        )}
+        {!figure && !code && stubNote && <span className="offer-stub-note">{stubNote}</span>}
         <span className="offer-cta btn btn-primary btn-sm" aria-hidden="true">
           {cta} <Arrow dir="out" size={14} />
         </span>
@@ -575,6 +651,6 @@ function OfferRow({ media = "logo", image, mark, brand, name, desc, perks = [],
 }
 
 Object.assign(window, {
-  mountApp, Arrow, SplitText, FlipWords, Ticker, SplineScene, reducedMotion, HOME_COORDS, fetchWeather, formatClock, useClock, useChicagoWeather,
-  SiteNav, SiteFooter, PageHead, SectionHead, CopyCode, OfferRow,
+  mountApp, Arrow, TileBand, SplitText, FlipWords, Ticker, SplineScene, reducedMotion, HOME_COORDS, fetchWeather, formatClock, useClock, useChicagoWeather,
+  SiteNav, SiteFooter, PageHead, SectionHead, CopyCode, OfferRow, CardFan, LogoWall,
 });

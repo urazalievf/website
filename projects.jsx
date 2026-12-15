@@ -309,17 +309,6 @@ const DC_PROJECTS = [
   { title: "Extracting TV Data Insights", what: "Super Bowl outcomes set against how many people were watching.", tools: ["Python", "pandas"], date: "Feb 2025", glyph: "screen" },
   { title: "When Was the Golden Age of Video Games?", what: "Critic scores, user scores and sales for the top 400 games since 1977, to find the best years.", tools: ["SQL"], date: "Feb 2023", glyph: "pixels" },
 ];
-const DC_TRACKS = [
-  { name: "Associate Data Engineer in SQL", kind: "Career track", date: "Jul 2024", hash: "62abf6699d8ab8d76662f052b1e254dfb8feee0b" },
-  { name: "Microsoft Azure Fundamentals (AZ-900)", kind: "Skill track", date: "Aug 2024", hash: "1f845ef4f77fde81fb9456a8673db156c9f28fcc" },
-  { name: "SQL Fundamentals", kind: "Skill track", date: "Jul 2024", hash: "eeb5128715089ac888062d069f4f485ad89329b8" },
-  { name: "Understanding Data Topics", kind: "Skill track", date: "Apr 2023", hash: "1fec096da68cbabf1b146c1536d799d6c72a35af" },
-  { name: "SQL Server for Database Administrators", kind: "Skill track", date: "Mar 2023", hash: "c8e6719b76ed8605cb255b05ed1af1da0af55677" },
-  { name: "SQL Server Developer", kind: "Career track", date: "Mar 2023", hash: "de7994c3ce5aa86d18d746b842ebf5c3d0c63e5a" },
-  { name: "SQL Server Fundamentals", kind: "Skill track", date: "Mar 2023", hash: "caa507133280de80cbb2cee4b50f3b20ff51d2b5" },
-  { name: "SQL for Business Analysts", kind: "Skill track", date: "Mar 2023", hash: "6f786bda678de9ac2f99a0888f141c76c90ae9fc" },
-  { name: "Associate Data Analyst in SQL", kind: "Career track", date: "Jan 2023", hash: "d9a8e9b392b6c42c44b0d4337bb50b770be7b8f1" },
-];
 const CERTS = [
   { name: "Databricks Fundamentals", issuer: "Databricks", date: "Jun 2025" },
   { name: "Databricks Generative AI Fundamentals", issuer: "Databricks", date: "Jun 2025" },
@@ -395,7 +384,7 @@ function DataCampRecord() {
     <div className="dc">
       <SectionHead
         title="The DataCamp record"
-        sub="DataCamp retired its portfolios in 2026. This is what mine held: guided projects, run across four warehouses, plus the tracks and certifications behind them. Certificate links still resolve on DataCamp."
+        sub="DataCamp retired its portfolios in 2026. This is what mine held: guided projects run across four warehouses, and the certifications behind them."
       />
       <div className="dc-projects reveal-stagger">
         {DC_PROJECTS.map(p => (
@@ -411,37 +400,22 @@ function DataCampRecord() {
         ))}
       </div>
 
-      <div className="dc-lists">
-        <div className="dc-list surface reveal">
-          <h4>Tracks completed</h4>
-          <ol className="timeline">
-            {DC_TRACKS.map(t => (
-              <li key={t.hash}>
-                <span className="meta num">{t.date}</span>
-                <a href={`https://www.datacamp.com/statement-of-accomplishment/track/${t.hash}`} target="_blank" rel="noreferrer">
-                  {t.name} <Arrow dir="out" size={12} />
+      <div className="certs-block">
+        <h3 className="certs-title">Certifications</h3>
+        <ul className="certs reveal-stagger">
+          {CERTS.map(c => (
+            <li key={c.name} className="cert surface reveal">
+              <span className="cert-seal" aria-hidden="true">{c.issuer.slice(0, 1)}</span>
+              <span className="cert-name">{c.name}</span>
+              <span className="meta">{c.issuer}, {c.date}</span>
+              {c.href && (
+                <a className="cert-verify" href={c.href} target="_blank" rel="noreferrer">
+                  Verify on DataCamp <Arrow dir="out" size={12} />
                 </a>
-                <span className={"kind" + (t.kind === "Career track" ? " is-career" : "")}>{t.kind}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="dc-list surface reveal">
-          <h4>Certifications</h4>
-          <ul className="certs">
-            {CERTS.map(c => (
-              <li key={c.name}>
-                <span className="cert-seal" aria-hidden="true">{c.issuer.slice(0, 1)}</span>
-                <span className="cert-text">
-                  {c.href
-                    ? <a href={c.href} target="_blank" rel="noreferrer">{c.name} <Arrow dir="out" size={12} /></a>
-                    : <span className="cert-name">{c.name}</span>}
-                  <span className="meta">{c.issuer}, {c.date}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -576,7 +550,7 @@ function ProjectsApp() {
           <div className="marquee" aria-hidden="true">
             <div className="marquee-track">
               {[...TOOLS, ...TOOLS].map((t, i) => (
-                <span key={i} className="tool">
+                <span key={i} className={"tool" + (i >= TOOLS.length ? " tool--echo" : "")}>
                   <img src={t.icon} alt="" width="28" height="28" loading="lazy" decoding="async" />
                   {t.name}
                 </span>
