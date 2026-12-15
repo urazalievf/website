@@ -1,4 +1,4 @@
-/* global React, SiteNav, SiteFooter, PageHead, OfferRow, mountApp */
+/* global React, SiteNav, SiteFooter, PageHead, OfferRow, LogoWall, mountApp */
 
 const COUPONS = [
   /* SHOPPING ─────────────────────────────────────────────────────── */
@@ -144,6 +144,8 @@ const COUPONS = [
   },
 ];
 
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
 function RewardsCouponsApp() {
   const groups = React.useMemo(() => {
     const map = new Map();
@@ -162,6 +164,7 @@ function RewardsCouponsApp() {
         <PageHead
           crumb={{ href: "rewards.html", label: "Referrals" }}
           title="Coupon codes"
+          art={<LogoWall className="head-logos" logos={COUPONS.map(c => c.image)} />}
           lead="Codes and referral links for services I use. Copy a code with one click, or open the row to sign up with the discount already in the link."
         >
           <div className="note-line">
@@ -171,25 +174,36 @@ function RewardsCouponsApp() {
         </PageHead>
 
         <section>
+          <nav className="list-bar" aria-label="Jump to a category">
+            <div className="filters">
+              {groups.map(([group, items]) => (
+                <a key={group} className="chip" href={"#" + slug(group)}>
+                  {group} <span className="chip-n num">{items.length}</span>
+                </a>
+              ))}
+            </div>
+          </nav>
           {groups.map(([group, items]) => (
             <div key={group} className="group">
               <div className="sec-head">
-                <h2>{group}</h2>
+                <h2 id={slug(group)}>{group}</h2>
                 <span className="sec-aside num">{items.length} {items.length === 1 ? "offer" : "offers"}</span>
               </div>
-              <div className="offers">
+              <div className="offers offers--grid">
                 {items.map((c) => (
                   <OfferRow
                     key={c.brand}
                     media="logo"
+                    layout="tile"
                     image={c.image}
-                    brand={c.code ? `${c.brand}, code` : `${c.brand}, referral link`}
+                    brand={c.brand}
                     name={c.name}
                     desc={c.desc}
                     perks={c.benefits}
                     href={c.href}
                     cta="Open"
                     code={c.code}
+                    stubNote="No code needed"
                   />
                 ))}
               </div>

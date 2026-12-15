@@ -1,4 +1,4 @@
-/* global React, SiteNav, SiteFooter, PageHead, OfferRow, mountApp */
+/* global React, SiteNav, SiteFooter, PageHead, OfferRow, LogoWall, mountApp */
 const BANKS = [
   {
     brand: "Charles Schwab",
@@ -84,6 +84,9 @@ function RewardsBankingApp() {
         <PageHead
           crumb={{ href: "rewards.html", label: "Referrals" }}
           title="Bank accounts"
+          art={<LogoWall className="logo-wall--lg head-logos" logos={[
+            "images/logos/schwab.png", "images/Capital-One.svg", "images/logos/robinhood.png",
+          ]} />}
           lead="The accounts I actually use. Schwab for checking and brokerage, Capital One 360 for no-fee checking and high-yield savings, Robinhood for the play money. Open one through a link and we both get a referral credit."
         >
           <div className="note-line">

@@ -1,4 +1,4 @@
-/* global React, SiteNav, SiteFooter, PageHead, OfferRow, mountApp */
+/* global React, SiteNav, SiteFooter, PageHead, OfferRow, CardFan, mountApp */
 
 /* CARDS — referrals + the perks I'd actually call out for each one.
    Each entry: image (optional, falls back to letter mark), brand, name,
@@ -250,6 +250,11 @@ function RewardsCardsApp() {
         <PageHead
           crumb={{ href: "rewards.html", label: "Referrals" }}
           title="Credit cards"
+          art={<CardFan className="head-fan" cards={[
+            "images/cards/amex-gold.webp",
+            "images/cards/amex-platinum.webp",
+            "images/cards/rakuten-card.webp",
+          ]} />}
           lead="The cards I carry, roughly in the order I'd recommend them. Each link is a referral: you get the welcome offer, I get a small bonus. Offers rotate, so treat the numbers as a recent baseline; the issuer's page shows what's live the day you apply."
         >
           <div className="note-line">
@@ -265,7 +270,7 @@ function RewardsCardsApp() {
               {filters.map(f => (
                 <button key={f} type="button" className={"chip" + (issuer === f ? " is-on" : "")}
                         aria-pressed={issuer === f} onClick={() => setIssuer(f)}>
-                  {f}
+                  {f} <span className="chip-n num">{f === "All" ? CARDS.length : CARDS.filter(c => issuerOf(c) === f).length}</span>
                 </button>
               ))}
             </div>

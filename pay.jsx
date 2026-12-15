@@ -45,9 +45,6 @@ function PayApp() {
 
       <main className="container">
         <div className="pay-head">
-          <div className="meteors" aria-hidden="true">
-            {Array.from({ length: 10 }).map((_, i) => <span key={i} style={{ "--i": i }} />)}
-          </div>
           <PageHead
             title="Payments"
             lead="Everything that involves paying me, in one place: settle a bill, or back the open-source apps. Every option runs on its own service, so your card details never reach me."

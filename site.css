@@ -34,7 +34,7 @@ body {
   html { scroll-behavior: smooth; }
 }
 
-/* ─── Atmosphere: aurora + stars ─── */
+/* ─── Atmosphere: night sky over the old city + stars ─── */
 body::before,
 body::after {
   content: "";
@@ -133,18 +133,21 @@ main.container {
   padding-inline: 12px;
   pointer-events: none;            /* only the pill takes clicks */
 }
+/* Everything inside the pill is 40px tall and sits 6px in from its
+   edge, so the round ends of the mark, the links and the Subscribe
+   button follow the pill's own curve. */
 .nav-inner {
   pointer-events: auto;
   position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--s-5);
+  gap: var(--s-4);
   width: fit-content;
   max-width: 100%;
   height: var(--pill-h);
   margin: 0 auto;
-  padding: 0 6px 0 8px;
+  padding: 0 6px;
   border-radius: var(--r-pill);
   background: rgba(16, 15, 26, 0.55);
   backdrop-filter: blur(16px) saturate(1.5);
@@ -168,22 +171,26 @@ main.container {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding-right: 4px;
+  height: 40px;
+  padding-right: 6px;
+  border-radius: var(--r-pill);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text);
   white-space: nowrap;
 }
+/* The FU monogram, sized to the other 40px items in the pill. */
 .nav-brand .mark {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: radial-gradient(circle at 30% 25%, #b79bff, var(--accent) 55%, #5a33d6);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset, 0 6px 16px -6px var(--accent-glow);
@@ -198,7 +205,7 @@ main.container {
   position: absolute;
   top: 0;
   left: 0;
-  height: 38px;
+  height: 40px;
   width: var(--w, 0);
   transform: translateX(var(--x, 0));
   border-radius: var(--r-pill);
@@ -209,12 +216,14 @@ main.container {
   pointer-events: none;
 }
 .nav-glow.is-on { opacity: 1; }
+/* First placement lands without sliding in from the left edge. */
+.nav-glow.is-instant { transition: none; }
 .nav-link {
   position: relative;
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  height: 38px;
+  height: 40px;
   padding: 0 14px;
   border-radius: var(--r-pill);
   font-size: 14.5px;
@@ -226,7 +235,14 @@ main.container {
 .nav-link.is-active { color: var(--text); }
 .nav-link:focus-visible { outline-offset: 0; border-radius: var(--r-pill); }
 
-.nav-cta { height: 40px; border-radius: var(--r-pill); padding: 0 16px; }
+/* Beats .btn-sm (same specificity, declared later) so the button keeps
+   the pill's height and curve instead of a 36px rounded box. */
+.nav .nav-cta {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  font-size: 14.5px;
+}
 
 /* ─── Hamburger (below 860px) ─── */
 .nav-burger {
@@ -269,7 +285,7 @@ main.container {
 .nav-drawer-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(4, 4, 8, 0.6);
+  background: rgba(4, 4, 8, 0.78);
   opacity: 0;
   transition: opacity var(--dur-base) ease;
   pointer-events: auto;
@@ -279,7 +295,8 @@ main.container {
   top: var(--nav-h);
   left: 12px;
   right: 12px;
-  background: rgba(14, 13, 22, 0.96);
+  /* Solid: at any transparency the page heading ghosts through the links. */
+  background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: 24px;
   box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9);
@@ -325,6 +342,18 @@ main.container {
 .nav-drawer-cta {
   margin-top: var(--s-5);
   width: 100%;
+}
+/* Never taller than the screen: on a phone held sideways the panel
+   scrolls inside itself, so Subscribe can always be reached. */
+.nav-drawer-panel {
+  max-height: calc(100vh - var(--nav-h) - 12px);
+  max-height: calc(100dvh - var(--nav-h) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-height: 480px) {
+  .nav-drawer-link { padding: 9px 0; font-size: 18px; }
+  .nav-drawer-cta { margin-top: var(--s-3); }
 }
 
 @media (max-width: 860px) {
@@ -564,8 +593,14 @@ a.sec-aside:hover { color: var(--text); }
 .site-foot {
   position: relative;
   overflow: hidden;
-  border-top: 1px solid var(--line);
   padding: var(--s-9) 0 var(--s-6);
+}
+.site-foot > .tile-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
 }
 /* The Spline scene gets its own strip above the links: the shape moves
    around, so nothing is ever drawn on top of it. */
@@ -586,11 +621,10 @@ a.sec-aside:hover { color: var(--text); }
   margin: var(--s-7) 0 calc(var(--s-6) * -1 - 0.14em);
   text-align: center;
   white-space: nowrap;
-  font-size: min(12.2vw, 214px);
+  font-size: min(10.4vw, 184px);
   font-weight: 700;
-  font-stretch: 84%;
-  line-height: 0.82;
-  letter-spacing: -0.055em;
+  line-height: 0.84;
+  letter-spacing: -0.05em;
   background: linear-gradient(180deg, rgba(196, 178, 255, 0.5) 0%, rgba(139, 92, 255, 0.18) 55%, rgba(139, 92, 255, 0) 92%);
   -webkit-background-clip: text;
           background-clip: text;
@@ -612,6 +646,7 @@ a.sec-aside:hover { color: var(--text); }
   font-size: 15px;
   max-width: 30ch;
 }
+.foot-sign a { overflow-wrap: anywhere; }
 .foot-col h3 {
   font-size: 14px;
   font-weight: 600;
@@ -651,13 +686,31 @@ a.sec-aside:hover { color: var(--text); }
   gap: 8px;
 }
 
-@media (max-width: 980px) {
-  .foot-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  /* The sign-off takes its own row before its column gets too narrow
+     for the email address. */
+  .foot-top { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .foot-sign { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .foot-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
   .site-foot { padding-top: var(--s-8); }
   .foot-top { gap: var(--s-6) var(--s-5); }
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Tile band: a hairline of eight-point stars, the kind of glazed tile
+   ring Khiva's minarets wear, shrunk to a thread. It marks the top edge
+   of the footer on every page and the foot of the home hero.
+   ───────────────────────────────────────────────────────────────────── */
+.tile-band {
+  height: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' viewBox='0 0 12 6'%3E%3Crect width='12' height='6' fill='%23191233'/%3E%3Cg transform='translate(3 3)'%3E%3Crect x='-1.8' y='-1.8' width='3.6' height='3.6' fill='%23a684ff'/%3E%3Crect x='-1.8' y='-1.8' width='3.6' height='3.6' fill='%23a684ff' transform='rotate(45)'/%3E%3Ccircle r='.75' fill='%23f5f4ff'/%3E%3C/g%3E%3Cpath d='M9 1.6L10.4 3 9 4.4 7.6 3Z' fill='%23f5f4ff' opacity='.7'/%3E%3C/svg%3E") 0 0 / 12px 6px repeat-x;
+  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -684,76 +737,6 @@ a.sec-aside:hover { color: var(--text); }
 .settle > *:nth-child(n+6) { animation-delay: 300ms; }
 
 /* ─── Effects kit ─── */
-
-/* Cards that lean toward the cursor (installSpotlight sets --rx/--ry). */
-.tilt-card {
-  --rx: 0deg;
-  --ry: 0deg;
-  transform: perspective(1200px) rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform 450ms var(--ease-out), border-color var(--dur-fast) ease;
-  will-change: transform;
-}
-.tilt-card:active { transform: perspective(1200px) rotateX(var(--rx)) rotateY(var(--ry)) scale(0.99); }
-
-/* A light that runs around an element's border. */
-@property --beam {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-.beam { position: relative; }
-.beam::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--beam), transparent 0 70%, rgba(110, 231, 255, 0.9) 82%, rgba(166, 132, 255, 1) 90%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  animation: beam-spin 7s linear infinite;
-  pointer-events: none;
-}
-@keyframes beam-spin { to { --beam: 360deg; } }
-
-/* Meteors: thin streaks falling diagonally. */
-.meteors {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: -1;
-}
-.meteors span {
-  position: absolute;
-  top: -10%;
-  left: calc(10% + var(--i) * 9%);
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: #f5f4ff;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 8px rgba(166, 132, 255, 0.8);
-  transform: rotate(215deg);
-  animation: meteor calc(4s + var(--i) * 0.55s) linear infinite;
-  animation-delay: calc(var(--i) * -1.3s);
-  opacity: 0;
-}
-.meteors span::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 90px;
-  height: 1px;
-  transform: translateY(-50%);
-  background: linear-gradient(90deg, rgba(166, 132, 255, 0.9), transparent);
-}
-@keyframes meteor {
-  0%   { transform: rotate(215deg) translateX(0); opacity: 0; }
-  8%   { opacity: 1; }
-  70%  { opacity: 1; }
-  100% { transform: rotate(215deg) translateX(-900px); opacity: 0; }
-}
 
 /* Words that flip in (FlipWords). */
 .flip { display: inline-grid; }
@@ -852,9 +835,7 @@ a.sec-aside:hover { color: var(--text); }
 
 @media (prefers-reduced-motion: reduce) {
   body::before { animation: none; }
-  .beam::after, .meteors span, .flip-word { animation: none; }
-  .meteors { display: none; }
-  .tilt-card { transform: none !important; }
+  .flip-word { animation: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .split-ch { animation: fade-in 300ms ease both; }
   .spot::before, .spot::after { display: none; }

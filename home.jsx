@@ -1,4 +1,4 @@
-/* global React, SiteNav, SiteFooter, mountApp, Arrow, SectionHead, SplitText, FlipWords, reducedMotion, LISTEN_SOURCE, useClock, useChicagoWeather, formatClock, LiveCounters, WireGlobe, GoodreadsQuote, Bookshelf, GitHubContributions, ListeningCarousel, ChessDossier, ChessBoard, WineCard, BeerCard */
+/* global React, SiteNav, SiteFooter, mountApp, Arrow, SectionHead, SplitText, FlipWords, TileBand, reducedMotion, LISTEN_SOURCE, useClock, useChicagoWeather, formatClock, LiveCounters, WireGlobe, GoodreadsQuote, Bookshelf, GitHubContributions, ListeningCarousel, ChessDossier, ChessBoard, WineCard, BeerCard */
 const { useEffect: hUseEffect, useState: hUseState } = React;
 
 /* ── Brand glyphs for the profiles list ─────────────────────────────── */
@@ -94,24 +94,34 @@ const BUILDING = [
 ];
 
 const FAN = ["images/cards/amex-platinum.webp", "images/cards/chase-sapphire-reserve.webp", "images/cards/venture-x.webp"];
-const APP_ICONS = ["cardsvault", "askedpro", "inkrelay", "scrobblekit"];
+const APP_ICONS = [
+  { id: "cardsvault", name: "Cards Vault" },
+  { id: "askedpro", name: "AskedPro" },
+  { id: "inkrelay", name: "InkRelay" },
+  { id: "scrobblekit", name: "ScrobbleKit" },
+];
 
 function Doors() {
   const post = useLatestPost();
   return (
     <div className="doors reveal-stagger">
-      <a className="door door--projects surface spot reveal tilt-card" href="projects.html">
+      <a className="door door--projects surface spot reveal" href="projects.html">
         <div className="door-body">
           <h3>Projects</h3>
           <p>Cards Vault, AskedPro, InkRelay, ScrobbleKit, a pocket-computer OS and the pipelines behind the day job.</p>
         </div>
-        <div className="door-icons" aria-hidden="true">
-          {APP_ICONS.map((n, i) => <img key={n} src={`images/projects/${n}-icon.webp`} alt="" style={{ "--i": i }} loading="lazy" />)}
-        </div>
+        <ul className="door-apps" aria-hidden="true">
+          {APP_ICONS.map((a, i) => (
+            <li key={a.id} style={{ "--i": i }}>
+              <img src={`images/projects/${a.id}-icon.webp`} alt="" loading="lazy" />
+              <span>{a.name}</span>
+            </li>
+          ))}
+        </ul>
         <span className="door-go">See the work <Arrow /></span>
       </a>
 
-      <a className="door door--writing surface spot reveal tilt-card" href="writing.html">
+      <a className="door door--writing surface spot reveal" href="writing.html">
         <div className="door-body">
           <h3>Writing</h3>
           {post
@@ -121,7 +131,7 @@ function Doors() {
         <span className="door-go">Read <Arrow /></span>
       </a>
 
-      <a className="door door--rewards surface spot reveal tilt-card" href="rewards.html">
+      <a className="door door--rewards surface spot reveal" href="rewards.html">
         <div className="door-body">
           <h3>Referrals</h3>
           <p>Cards I carry, accounts I use, codes I share.</p>
@@ -132,10 +142,7 @@ function Doors() {
         <span className="door-go">15 cards, 4 accounts, 13 codes <Arrow /></span>
       </a>
 
-      <a className="door door--pay surface reveal" href="pay.html">
-        <div className="meteors" aria-hidden="true">
-          {Array.from({ length: 8 }).map((_, i) => <span key={i} style={{ "--i": i }} />)}
-        </div>
+      <a className="door door--pay surface spot reveal" href="pay.html">
         <div className="door-body">
           <h3>Payments</h3>
           <p>Settle a bill by card, or back the open-source apps. Stripe, GitHub Sponsors and Patreon, in one place.</p>
@@ -157,8 +164,7 @@ function pickGlobeSize() {
   const w = window.innerWidth;
   if (w < 420) return 300;
   if (w < 560) return 340;
-  if (w < 980) return 400;
-  if (w < 1180) return 440;
+  if (w < 1180) return 400;
   return 500;
 }
 
@@ -192,8 +198,6 @@ function HomeApp() {
             <div className="settle hero-rest">
               <p className="lead hero-lead">Building data things. Metalcore on repeat. Occasionally losing at chess.</p>
               <ul className="hero-now" aria-label="Right now">
-                <li><NowIcon kind="book" /><span>Reading <em>Antifragile</em> for the third time</span></li>
-                <li><NowIcon kind="pen" /><span>Drafting a small note on Spark partitioning</span></li>
                 <li><NowIcon kind="build" /><span>Building <FlipWords words={BUILDING} /></span></li>
               </ul>
               <div className="hero-actions">
@@ -209,6 +213,7 @@ function HomeApp() {
         </section>
 
         <section className="stats-section" aria-label="In numbers">
+          <TileBand className="hero-band" />
           <LiveCounters />
         </section>
 
@@ -276,8 +281,6 @@ function Tile({ area, label, source, href, children }) {
 
 function NowIcon({ kind }) {
   const paths = {
-    book: "M3 3.5h4.5A1.5 1.5 0 0 1 9 5v8.5a1.5 1.5 0 0 0-1.5-1.5H3zM15 3.5h-4.5A1.5 1.5 0 0 0 9 5v8.5a1.5 1.5 0 0 1 1.5-1.5H15z",
-    pen: "M11.5 3.5l3 3L7 14l-3.5.5L4 11zM10 5l3 3",
     build: "M6.5 5L3 9l3.5 4M11.5 5L15 9l-3.5 4M10 3.5l-2 11",
   };
   return (

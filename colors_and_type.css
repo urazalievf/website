@@ -2,8 +2,9 @@
    Tokens, typeface and element defaults.
 
    One typeface, self-hosted so every device renders the same letters:
-   Instrument Sans (variable: weight 400–700, width 75–100). Hierarchy
-   comes from size, weight and width, never from a second family.
+   Instrument Sans (variable: weight 400–700). Always set at its normal
+   width: the condensed widths read as letters stretched tall. Hierarchy
+   comes from size and weight, never from a second family.
 
    Palette: the original deep-space base with a violet lead, amber for
    money and highlights, ice blue for data.
@@ -72,17 +73,17 @@
   --fs-h3:   clamp(21px, 1.9vw, 26px);
   --fs-h2:   clamp(26px, 2.8vw, 36px);
   --fs-h1:   clamp(40px, 6vw, 76px);
-  --fs-hero: clamp(52px, 9.4vw, 136px);
+  --fs-hero: clamp(50px, 7.6vw, 112px);
 
   --lh-body:  1.6;
   --lh-snug:  1.3;
   --lh-tight: 1.08;
-  --lh-hero:  0.94;
+  --lh-hero:  0.98;
 
   /* Headlines tighten as they grow; body text stays at the font's own
      spacing. */
-  --tr-hero: -0.045em;
-  --tr-h1:   -0.035em;
+  --tr-hero: -0.04em;
+  --tr-h1:   -0.03em;
   --tr-h2:   -0.022em;
   --tr-h3:   -0.012em;
 
@@ -141,9 +142,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 h1 {
   font-size: var(--fs-h1);
-  line-height: 1;
+  line-height: 1.02;
   letter-spacing: var(--tr-h1);
-  font-stretch: 92%;
 }
 h2 {
   font-size: var(--fs-h2);

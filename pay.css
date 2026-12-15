@@ -4,7 +4,6 @@
 
 .pay-head { position: relative; isolation: isolate; }
 main.container > .pay-head + section { margin-top: clamp(40px, 5vw, 64px); }
-.pay-head .meteors { inset: -64px calc(var(--container-pad) * -1) -40px; }
 .ways {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
