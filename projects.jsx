@@ -1,5 +1,4 @@
 /* global React, SiteNav, SiteFooter, PageHead, SectionHead, Arrow, mountApp, reducedMotion */
-const { useState: pUseState, useEffect: pUseEffect } = React;
 
 /* ─────────────────────────────────────────────────────────────────
    Data. Facts come from each project's own README and live site.
@@ -10,8 +9,8 @@ const PRODUCTS = [
     name: "AskedPro",
     status: "Live",
     icon: "images/projects/askedpro-icon.webp",
-    line: "Finds out whether ChatGPT, Gemini and Perplexity name a local business when customers ask who to hire, then fixes the listings that decide it.",
-    facts: ["20 questions per town, each asked three times", "0–100 score with a competitor leaderboard", "Public pages on which sites the answers cite"],
+    line: "Finds out whether ChatGPT, Gemini and Perplexity name a local business when customers ask who to choose, then does the work that helps customers pick it.",
+    facts: ["The same 20 questions every month, each asked three times", "Who gets named instead, and the sites AI relies on", "Listings, reviews and answer pages, with a verdict at day 90"],
     stack: "Python, Cloudflare Workers, D1, Stripe",
     links: [{ label: "askedpro.com", href: "https://askedpro.com" }],
     visual: "askedpro",
@@ -36,8 +35,8 @@ const PRODUCTS = [
     name: "ScrobbleKit",
     status: "Open source",
     icon: "images/projects/scrobblekit-icon.webp",
-    line: "Sends every song you play in Apple Music to Last.fm and ListenBrainz, from the Mac menu bar and an iPhone companion.",
-    facts: ["Catches iPhone, iPad and CarPlay plays", "MusicBrainz matching, separate retries per service", "Siri, Shortcuts and a weekly recap"],
+    line: "Sends every song you play in Apple Music to ListenBrainz, and to Last.fm if you use it, from the Mac menu bar and an iPhone companion.",
+    facts: ["Catches iPhone, iPad and CarPlay plays", "MusicBrainz matching, separate retries per service", "Siri, Spotlight and Shortcuts actions"],
     stack: "Swift, SwiftUI, SwiftData",
     links: [
       { label: "GitHub", href: "https://github.com/urazalievf/scrobblekit" },
@@ -127,19 +126,11 @@ function Tilt({ children, className = "" }) {
   return <div className={"tilt " + className} onPointerMove={onMove} onPointerLeave={onLeave}>{children}</div>;
 }
 
+// A fixed sample track. Since 1 December 2026 Last.fm answers read calls
+// from this site's key with 403 (error 33, Pro required), which only put an
+// error in the console, so the card no longer asks it for the latest play.
 function ScrobbleVisual() {
-  const [track, setTrack] = pUseState(null);
-  pUseEffect(() => {
-    fetch("https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=urazaliev_f&api_key=f0bfcc59305e8b9c3fe9793bf524fb86&limit=1&format=json")
-      .then(r => r.json())
-      .then(d => {
-        const t = d?.recenttracks?.track?.[0];
-        if (!t) return;
-        const img = (t.image || []).find(i => i.size === "extralarge")?.["#text"] || "";
-        setTrack({ title: t.name, artist: t.artist?.["#text"] || "", img, now: t["@attr"]?.nowplaying === "true" });
-      }).catch(() => {});
-  }, []);
-  const t = track || { title: "Hey There Mr. Brooks", artist: "Asking Alexandria", img: "", now: false };
+  const t = { title: "Hey There Mr. Brooks", artist: "Asking Alexandria", img: "", now: false };
   return (
     <div className="v-scrobble" aria-hidden="true">
       <div className="np">
@@ -469,10 +460,10 @@ function ProjectsApp() {
                 itself, which card to use at a store, and which credits are about to expire. No bank login.
               </p>
               <ul className="facts">
-                <li>126 cards from 20 US issuers in the catalog</li>
+                <li>126 cards from 19 US issuers in the catalog</li>
                 <li>Keep, downgrade or cancel verdict before every fee</li>
-                <li>15 free tools, from an annual-fee calculator to a 5/24 counter</li>
-                <li>Web app and iPhone app, plus a connector for AI assistants</li>
+                <li>18 free tools, from an annual-fee calculator to a 5/24 checker</li>
+                <li>Works in the browser, plus a connector for Claude, ChatGPT and other AI apps</li>
               </ul>
               <p className="stack">React, TypeScript, Firebase, Stripe, Capacitor</p>
               <div className="feature-actions">
