@@ -88,7 +88,7 @@ function useLatestPost() {
 const BUILDING = [
   { text: "Cards Vault", href: "projects.html" },
   { text: "AskedPro", href: "projects.html" },
-  { text: "InkRelay", href: "projects.html" },
+  { text: "Copyhand", href: "projects.html" },
   { text: "ScrobbleKit", href: "projects.html" },
   { text: "168", href: "projects.html" },
 ];
@@ -97,7 +97,7 @@ const FAN = ["images/cards/amex-platinum.webp", "images/cards/chase-sapphire-res
 const APP_ICONS = [
   { id: "cardsvault", name: "Cards Vault" },
   { id: "askedpro", name: "AskedPro" },
-  { id: "inkrelay", name: "InkRelay" },
+  { id: "copyhand", name: "Copyhand" },
   { id: "scrobblekit", name: "ScrobbleKit" },
 ];
 
@@ -108,7 +108,7 @@ function Doors() {
       <a className="door door--projects surface spot reveal" href="projects.html">
         <div className="door-body">
           <h3>Projects</h3>
-          <p>Cards Vault, AskedPro, InkRelay, ScrobbleKit, a pocket-computer OS and the pipelines behind the day job.</p>
+          <p>Cards Vault, AskedPro, Copyhand, ScrobbleKit, a pocket-computer OS and the pipelines behind the day job.</p>
         </div>
         <ul className="door-apps" aria-hidden="true">
           {APP_ICONS.map((a, i) => (
