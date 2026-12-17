@@ -18,15 +18,15 @@ const PRODUCTS = [
     tint: "#2ee59d",
   },
   {
-    id: "inkrelay",
-    name: "InkRelay",
+    id: "copyhand",
+    name: "Copyhand",
     status: "In development",
-    icon: "images/projects/inkrelay-icon.webp",
-    line: "Reads the handwriting on your e-ink tablet and files every notebook into the notes and calendar apps you already use.",
-    facts: ["Viwoods, Supernote, reMarkable, Boox, Kindle Scribe", "Obsidian, Apple Notes, Notion, Google Docs and 10 more", "Recognized on the Mac, nothing uploaded"],
-    stack: "Swift, SwiftUI, Apple Vision",
-    links: [],
-    visual: "inkrelay",
+    icon: "images/projects/copyhand-icon.webp",
+    line: "A Mac app that types the handwriting from your e-ink tablet into Obsidian, Apple Notes, Notion and the other apps you already use.",
+    facts: ["reMarkable, Supernote, Boox, Kindle Scribe, Viwoods", "Written tasks become reminders and calendar events", "Read on your Mac, no Copyhand server"],
+    stack: "Swift, SwiftUI, Apple Vision, Apple Intelligence",
+    links: [{ label: "copyhand.com", href: "https://copyhand.com" }],
+    visual: "copyhand",
     size: "wide",
     tint: "#86c2ad",
   },
@@ -214,8 +214,8 @@ function ProductVisual({ p }) {
   switch (p.visual) {
     case "askedpro":
       return <Tilt className="v-shot v-shot--light"><img src="images/projects/askedpro-report.webp" alt="" loading="lazy" decoding="async" /></Tilt>;
-    case "inkrelay":
-      return <Tilt className="v-shot"><img src="images/projects/inkrelay-hero.webp" alt="" loading="lazy" decoding="async" /></Tilt>;
+    case "copyhand":
+      return <Tilt className="v-shot"><img src="images/projects/copyhand-hero.webp" alt="" loading="lazy" decoding="async" /></Tilt>;
     case "scrobble":
       return <ScrobbleVisual />;
     case "cardputer":
