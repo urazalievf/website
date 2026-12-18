@@ -31,6 +31,22 @@ const PRODUCTS = [
     tint: "#86c2ad",
   },
   {
+    id: "marshal",
+    name: "Marshal",
+    status: "Open source",
+    icon: "images/projects/marshal-icon.webp",
+    line: "One front door for your code projects and your day, on your own Mac. It hands work to Claude Code agents, has a second agent review every pull request and merges only what you allow.",
+    facts: ["A morning plan you approve, then agents open the pull requests", "CI watched after every merge, and run on your Mac when GitHub has no runner", "Mail, calendar and money on the side; it never sends, pays, trades or posts"],
+    stack: "Node.js, React, TypeScript, Swift, Claude Code",
+    links: [
+      { label: "GitHub", href: "https://github.com/urazalievf/marshal" },
+      { label: "Guide", href: "https://github.com/urazalievf/marshal/blob/main/docs/README.md" },
+    ],
+    visual: "marshal",
+    size: "wide",
+    tint: "#6d8dff",
+  },
+  {
     id: "scrobblekit",
     name: "ScrobbleKit",
     status: "Open source",
@@ -216,6 +232,8 @@ function ProductVisual({ p }) {
       return <Tilt className="v-shot v-shot--light"><img src="images/projects/askedpro-report.webp" alt="" loading="lazy" decoding="async" /></Tilt>;
     case "copyhand":
       return <Tilt className="v-shot"><img src="images/projects/copyhand-hero.webp" alt="" loading="lazy" decoding="async" /></Tilt>;
+    case "marshal":
+      return <Tilt className="v-shot"><img src="images/projects/marshal-hero.webp" alt="" loading="lazy" decoding="async" /></Tilt>;
     case "scrobble":
       return <ScrobbleVisual />;
     case "cardputer":
@@ -555,7 +573,7 @@ function ProjectsApp() {
           <a className="support surface spot reveal" href="pay.html">
             <div>
               <h2>Back the open-source apps</h2>
-              <p>ScrobbleKit and CardputerOS are free. GitHub Sponsors and Patreon keep them going; Patreon members get the ScrobbleKit iPhone beta early.</p>
+              <p>ScrobbleKit, CardputerOS and Marshal are free. GitHub Sponsors and Patreon keep them going; Patreon members get the ScrobbleKit iPhone beta early.</p>
             </div>
             <span className="door-go">Payments <Arrow /></span>
           </a>
