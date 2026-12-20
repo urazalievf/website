@@ -42,7 +42,7 @@ function RewardsApp() {
                   <h2>Credit cards</h2>
                   <span className="tag num">15 cards</span>
                 </div>
-                <p>Fifteen cards I'd recommend to a friend, from Amex, Chase, Capital One, Bilt, Apple and Rakuten, each with its welcome offer and the perks worth knowing. Welcome offers run as high as 175k points.</p>
+                <p>Fifteen cards I'd recommend to a friend, from Amex, Chase, Capital One, Bilt, Apple and Rakuten, each with its welcome offer and the perks worth knowing. Welcome offers run as high as 175k Amex points.</p>
                 <span className="hub-go">See the cards <Arrow /></span>
               </div>
             </a>
@@ -54,7 +54,7 @@ function RewardsApp() {
                   <h2>Bank accounts</h2>
                   <span className="tag num">4 accounts</span>
                 </div>
-                <p>Schwab checking and brokerage, Capital One 360 checking ($300) and savings (up to $1,500), and Robinhood gift stock. No monthly fees.</p>
+                <p>Schwab checking and brokerage (up to $1,000), Capital One 360 checking ($300) and savings (up to $1,500), and Robinhood gift stock. No monthly fees.</p>
                 <span className="hub-go">See the accounts <Arrow /></span>
               </div>
             </a>
