@@ -10,9 +10,8 @@ const BANKS = [
       "No foreign transaction fees",
       "Free online bill pay + mobile check deposit",
     ],
-    bonusLabel: "Monthly fees",
-    bonus: "$0",
-    small: "No minimums",
+    bonus: "$100–$1,000",
+    small: "by net deposit",
     href: "https://www.schwab.com/client-referral?refrid=REFERAPCN8RGZ",
     cta: "Get one",
     image: "images/logos/schwab.png",
@@ -63,7 +62,7 @@ const BANKS = [
       "$5–$200 in fractional gift stock after signup + deposit",
       "Commission-free trades, no account minimum",
       "IRA with a 1% match on contributions",
-      "4%+ APY on uninvested cash with Gold",
+      "3.75% APY on uninvested cash with Gold",
     ],
     bonus: "$5–$200",
     small: "gift stock",
@@ -92,7 +91,7 @@ function RewardsBankingApp() {
           <div className="note-line">
             <span><span className="live-dot" aria-hidden="true" /> {BANKS.length} accounts</span>
             <span>No monthly fees</span>
-            <span>Bonus terms as of September 2026</span>
+            <span>Bonus terms as of December 2026</span>
           </div>
         </PageHead>
 
@@ -121,7 +120,7 @@ function RewardsBankingApp() {
         <section>
           <div className="fineprint">
             <p><strong>What you'll need.</strong> Your Social Security or Taxpayer Identification Number, your employer's name and address if you have one, and an email and mobile number. Each account takes about ten minutes to open online.</p>
-            <p><strong>About the bonuses.</strong> Terms are as of September 2026. The bank's page is the source of truth when you apply.</p>
+            <p><strong>About the bonuses.</strong> Terms are as of December 2026. The bank's page is the source of truth when you apply.</p>
           </div>
         </section>
       </main>
