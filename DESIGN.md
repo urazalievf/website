@@ -108,8 +108,9 @@ respects `prefers-reduced-motion` (fades only, no movement).
   that spins while a song is live), then recent plays or top charts
   with play-count bars. Since 1 December 2026 Last.fm answers read
   calls with error 33 unless `LASTFM_API_KEY` (in `globals.jsx`)
-  belongs to an account with Last.fm Pro; without one the tile shows
-  its off-air card.
+  belongs to an account with Last.fm Pro. While `LASTFM_PRO` is
+  `false` the page makes no Last.fm calls and the tile shows its
+  off-air card.
 - `FlipWords` cycles words; primary buttons catch a sheen on hover; the
   hero gets one light sweep on load; the nav shows reading progress
   (scroll-driven animation).
@@ -134,8 +135,9 @@ footer link there; nothing else links to the payment services directly.
   Chess.com username is `CHESS_USER` in `globals.jsx`.
 - **Music**: ListenBrainz when `LB_USER` in `globals.jsx` is set (open API,
   recent listens with cover art), otherwise Last.fm. Last.fm's API now
-  answers "Pro Required" for this key, so the tile falls back to a link to
-  the profile instead of showing an error.
+  answers "Pro Required" for this key, so `LASTFM_PRO` is `false`: the tile
+  shows a link to the profile, the stats strip skips the scrobble count,
+  and no request fails. Set it to `true` once the key's account has Pro.
 - **Stats strip**: shows the first four numbers that load, in order of
   preference, so a failed source never leaves a dash.
 - **Goodreads**: `scripts/fetch-live.mjs` reads Goodreads' official shelf
