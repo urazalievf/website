@@ -19,7 +19,7 @@ const CARDS = [
       "$600 hotel + $400 Resy + $300 lululemon + $200 airline credits",
       "Marriott Gold + Hilton Gold status included",
     ],
-    href: "https://americanexpress.com/en-us/referral/all-cards?ref=FERUZUhV8d&xl=cp10a1",
+    href: "https://americanexpress.com/en-us/referral/all-cards?ref=FERUZUhV8d&xl=cp01",
   },
   {
     brand: "American Express",
@@ -34,7 +34,7 @@ const CARDS = [
       "3x on flights booked direct or via Amex Travel",
       "$120 dining credit + $120 Uber Cash credit per year",
     ],
-    href: "https://americanexpress.com/en-us/referral/gold-card?ref=FERUZUp3GY&xl=cp10a1",
+    href: "https://americanexpress.com/en-us/referral/all-cards?ref=FERUZUhV8d&xl=cp01",
   },
   {
     brand: "American Express",
@@ -49,9 +49,7 @@ const CARDS = [
       "$400 Hilton Resort + $200 flight + $219 CLEAR+ credits",
       "14x at Hilton, 7x flights/car/dining",
     ],
-    // The Aspire-only link expired in Dec 2026. This all-cards link (the
-    // Platinum's code) lists Aspire with the same 200k referral offer.
-    href: "https://americanexpress.com/en-us/referral/all-cards?ref=FERUZUhV8d&xl=cp10a1",
+    href: "https://americanexpress.com/en-us/referral/hilton-honors?ref=FERUZU4hae&xl=cp01",
   },
   {
     brand: "American Express",
@@ -66,9 +64,7 @@ const CARDS = [
       "Points fully transferable to Amex airline & hotel partners",
       "Employee cards at no extra cost",
     ],
-    // The BBP-only link expired in Dec 2026. This opens the Business tab of
-    // the all-cards referral (the Platinum's code), which lists BBP.
-    href: "https://www.americanexpress.com/en-us/credit-cards/referral/prospect/all-cards/business?ref=FERUZUhV8d&xl=cp10a1",
+    href: "https://americanexpress.com/en-us/referral/bluebusinessplus-credit-card?ref=FERUZURxoX&xl=cp01",
   },
   {
     brand: "American Express",
@@ -85,7 +81,7 @@ const CARDS = [
     ],
     // The BCE-only link expired in Dec 2026. This all-cards link (the
     // Platinum's code) lists BCE with the same $200 referral offer.
-    href: "https://americanexpress.com/en-us/referral/all-cards?ref=FERUZUhV8d&xl=cp10a1",
+    href: "https://americanexpress.com/en-us/referral/all-cards?ref=FERUZUhV8d&xl=cp01",
   },
   {
     brand: "Chase",
@@ -108,16 +104,14 @@ const CARDS = [
     image: "images/cards/chase-freedom-unlimited.webp",
     af: "$0",
     welcome: "$200 cash back",
-    desc: "The no-fee everyday card that quietly beats most 2% flat-cash cards once you stack the points with a Sapphire.",
+    desc: "The no-fee everyday card that quietly beats most 2% flat-cash cards once you stack the points with a Sapphire. Same referral covers Freedom Flex.",
     benefits: [
       "1.5% cash back on every purchase",
       "5% on Chase Travel; 3% on dining and drugstores",
       "0% intro APR for 15 months on purchases",
       "Points combine with Sapphire/Ink for transfer-partner value",
     ],
-    // Public page: the referral link returns 404 since Dec 2026. Put a new
-    // referral link here when there is one.
-    href: "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited",
+    href: "https://www.referyourchasecard.com/18n/EFCJKNWJFX",
   },
   {
     brand: "Chase and United",
@@ -125,16 +119,14 @@ const CARDS = [
     image: "images/cards/united-club.webp",
     af: "varies",
     welcome: "80k–100k miles",
-    desc: "One link covers the whole United lineup — Explorer ($0 the first year, then $150), Quest ($350), or Club ($695). Pick the tier that matches how often you fly United.",
+    desc: "One referral link covers the whole United lineup — Explorer ($0 the first year, then $150), Quest ($350), or Club ($695). Pick the tier that matches how often you fly United.",
     benefits: [
       "Free first checked bag for cardholder + companion",
       "Priority boarding on every United flight",
       "25% back on inflight food, drinks & Wi-Fi",
       "The Club card adds United Club membership & Premier Access",
     ],
-    // Public lineup page: the referral link returns 404 since Dec 2026. Put
-    // a new referral link here when there is one.
-    href: "https://creditcards.chase.com/travel-credit-cards/united",
+    href: "https://www.referyourchasecard.com/215a/SOMXSQML6E",
   },
   {
     brand: "Chase and Marriott",
@@ -265,7 +257,7 @@ function RewardsCardsApp() {
             "images/cards/amex-platinum.webp",
             "images/cards/rakuten-card.webp",
           ]} />}
-          lead="The cards I carry, roughly in the order I'd recommend them. Most links are referrals: you get the welcome offer, I get a small bonus. Offers rotate, so treat the numbers as a recent baseline; the issuer's page shows what's live the day you apply."
+          lead="The cards I carry, roughly in the order I'd recommend them. Each link is a referral: you get the welcome offer, I get a small bonus. Offers rotate, so treat the numbers as a recent baseline; the issuer's page shows what's live the day you apply."
         >
           <div className="note-line">
             <span><span className="live-dot" aria-hidden="true" /> {CARDS.length} cards</span>
