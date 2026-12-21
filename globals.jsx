@@ -41,9 +41,14 @@ const prefersReducedMotion = () =>
    Since 1 December 2026 Last.fm answers every API call except
    scrobbling with error 33 ("Pro Required") unless the key's owner has
    Last.fm Pro. LASTFM_API_KEY must come from a Pro account
-   (https://www.last.fm/api/accounts). Without one the tile shows its
-   offline card and the console says why.
+   (https://www.last.fm/api/accounts).
+
+   LASTFM_PRO says whether it does. While it is false the page makes no
+   Last.fm calls: the tile shows its offline card and the stats strip
+   skips the scrobble count, so visitors get no failed requests and the
+   console stays clean. Set it to true after the key's account has Pro.
    ───────────────────────────────────────────────────────────────── */
+const LASTFM_PRO     = false;
 const LASTFM_API_KEY = "f0bfcc59305e8b9c3fe9793bf524fb86";  // public read-only key
 const LASTFM_USER    = "urazaliev_f";
 const LASTFM_HOME    = `https://www.last.fm/user/${LASTFM_USER}`;
@@ -405,7 +410,8 @@ function ListenBrainzListens() {
 }
 
 function ListeningCarousel() {
-  return LB_USER ? <ListenBrainzListens /> : <LastfmListening />;
+  if (LB_USER) return <ListenBrainzListens />;
+  return LASTFM_PRO ? <LastfmListening /> : <ListenOffline />;
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -934,16 +940,18 @@ function Bookshelf() {
 function LiveCounters() {
   const chess = useChess();
   const gr = useGoodreads();
-  const [scrobbles, setScrobbles] = gUseState(undefined);
+  // null means "no value": the strip moves on to the next number.
+  const [scrobbles, setScrobbles] = gUseState(LASTFM_PRO ? undefined : null);
   const [gh, setGh] = gUseState(undefined);
   const [settled, setSettled] = gUseState(false);
 
   gUseEffect(() => {
     const t = setTimeout(() => setSettled(true), 2500);
-    fetch(`https://ws.audioscrobbler.com/2.0/?method=user.getinfo&user=${LASTFM_USER}&api_key=${LASTFM_API_KEY}&format=json`)
-      .then(r => r.json())
-      .then(d => { const n = parseInt(d?.user?.playcount, 10); setScrobbles(n || null); })
-      .catch(() => setScrobbles(null));
+    if (LASTFM_PRO) {
+      lastfm("user.getinfo")
+        .then(d => { const n = parseInt(d?.user?.playcount, 10); setScrobbles(n || null); })
+        .catch(() => setScrobbles(null));
+    }
     fetch("https://github-contributions-api.jogruber.de/v4/urazalievf?y=last").then(r => r.json())
       .then(d => setGh(d?.total?.lastYear ?? null)).catch(() => setGh(null));
     return () => clearTimeout(t);
