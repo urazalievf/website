@@ -104,13 +104,13 @@ respects `prefers-reduced-motion` (fades only, no movement).
   6px inset, so the CTA sits nested in the bar instead of boxed on it.
 - Socials: the original strip; the mark under the cursor grows to 1.2×
   and shows its name.
-- On repeat (Last.fm): a now-playing card (cover in front of a record
-  that spins while a song is live), then recent plays or top charts
-  with play-count bars. Since 1 December 2026 Last.fm answers read
-  calls with error 33 unless `LASTFM_API_KEY` (in `globals.jsx`)
-  belongs to an account with Last.fm Pro. While `LASTFM_PRO` is
-  `false` the page makes no Last.fm calls and the tile shows its
-  off-air card.
+- On repeat: the last play as a card (cover in front of a record), then
+  recent plays, from ListenBrainz. The Last.fm version adds a live state
+  (the record spins) and top charts with play-count bars. It needs a
+  `LASTFM_API_KEY` (in `globals.jsx`) from an account with Last.fm Pro,
+  because since 1 December 2026 Last.fm answers other read calls with
+  error 33. If the feed fails or has no plays, the tile shows its off-air
+  card, which links to the history on Last.fm.
 - `FlipWords` cycles words; primary buttons catch a sheen on hover; the
   hero gets one light sweep on load; the nav shows reading progress
   (scroll-driven animation).
@@ -133,11 +133,12 @@ footer link there; nothing else links to the payment services directly.
 
 - **Chess.com, GitHub**: called from the browser (they allow it). The
   Chess.com username is `CHESS_USER` in `globals.jsx`.
-- **Music**: ListenBrainz when `LB_USER` in `globals.jsx` is set (open API,
-  recent listens with cover art), otherwise Last.fm. Last.fm's API now
-  answers "Pro Required" for this key, so `LASTFM_PRO` is `false`: the tile
-  shows a link to the profile, the stats strip skips the scrobble count,
-  and no request fails. Set it to `true` once the key's account has Pro.
+- **Music**: ListenBrainz (open API, no key) for the user in `LB_USER` in
+  `globals.jsx`: recent listens with cover art. If `LB_USER` is empty, the
+  tile uses Last.fm, whose API answers "Pro Required" for this key. While
+  `LASTFM_PRO` is `false` the page makes no Last.fm calls and the stats
+  strip skips the scrobble count. Set it to `true` once the key's account
+  has Pro.
 - **Stats strip**: shows the first four numbers that load, in order of
   preference, so a failed source never leaves a dash.
 - **Goodreads**: `scripts/fetch-live.mjs` reads Goodreads' official shelf

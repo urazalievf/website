@@ -34,7 +34,7 @@ const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ─────────────────────────────────────────────────────────────────
-   On repeat: what I'm playing, from Last.fm. A now-playing card (the
+   On repeat: what I'm playing, from ListenBrainz or Last.fm. A now-playing card (the
    cover in front of a record that spins while the song is live), then
    recent plays or the top charts for a time range.
 
@@ -44,8 +44,8 @@ const prefersReducedMotion = () =>
    (https://www.last.fm/api/accounts).
 
    LASTFM_PRO says whether it does. While it is false the page makes no
-   Last.fm calls: the tile shows its offline card and the stats strip
-   skips the scrobble count, so visitors get no failed requests and the
+   Last.fm calls: the tile reads ListenBrainz (LB_USER) and the stats
+   strip skips the scrobble count, so visitors get no failed requests and the
    console stays clean. Set it to true after the key's account has Pro.
    ───────────────────────────────────────────────────────────────── */
 const LASTFM_PRO     = false;
@@ -274,7 +274,8 @@ function ListenSkeleton({ rows = 5 }) {
   ));
 }
 
-/* No live feed: the same card, idle, pointing at the full history. */
+/* No live feed, or no plays in it yet: the same card, idle, pointing at
+   the full history. That is on Last.fm, whichever feed the tile reads. */
 function ListenOffline() {
   return (
     <div className="listen listen--offline panel">
@@ -286,14 +287,14 @@ function ListenOffline() {
         <span className="np-meta">
           <span className="np-status">Off air</span>
           <span className="np-title">The live feed isn't loading right now</span>
-          <span className="np-artist">Every song I play is scrobbled to {LISTEN_SOURCE.name}, with the full history and charts.</span>
+          <span className="np-artist">Every song I play is scrobbled to Last.fm, with the full history and charts.</span>
         </span>
       </div>
       <span className="wave" aria-hidden="true">
         {Array.from({ length: 36 }).map((_, i) => <i key={i} style={{ "--i": i }} />)}
       </span>
-      <a className="btn btn-secondary btn-sm" href={LISTEN_SOURCE.href} target="_blank" rel="noreferrer">
-        Open {LISTEN_SOURCE.name} <Arrow dir="out" size={14} />
+      <a className="btn btn-secondary btn-sm" href={LASTFM_HOME} target="_blank" rel="noreferrer">
+        Open Last.fm <Arrow dir="out" size={14} />
       </a>
     </div>
   );
@@ -366,8 +367,8 @@ function LastfmListening() {
 
 
 /* ListenBrainz (open API, no key). ScrobbleKit sends every Apple Music
-   play there. Set the username to switch the tile over. */
-const LB_USER = "";
+   play there. An empty username switches the tile back to Last.fm. */
+const LB_USER = "urazaliev";
 const LISTEN_SOURCE = LB_USER
   ? { name: "ListenBrainz", href: `https://listenbrainz.org/user/${LB_USER}/` }
   : { name: "Last.fm", href: LASTFM_HOME };
