@@ -18,8 +18,10 @@ const COUPONS = [
     name: "Auto-apply codes at checkout",
     desc: "Browser extension that instantly applies any available coupon code at checkout — no Capital One account required.",
     benefits: ["Free, no card needed", "Price-comparison tool included"],
-    code: "SXYJWF8",
-    href: "http://capitaloneshopping.com/r/SXYJWF8",
+    // Public page: the referral code SXYJWF8 expired in Dec 2026. Put a new
+    // code and referral link here when there is one.
+    code: "",
+    href: "https://capitaloneshopping.com/",
     image: "images/logos/capitalone-shopping.png",
   },
 
