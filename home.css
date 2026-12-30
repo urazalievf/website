@@ -213,16 +213,16 @@
 
 .door-post { display: grid; gap: 4px; color: var(--text); font-weight: 500; font-size: 17px; line-height: 1.35; }
 
-/* The five apps, side by side with their names. Each column keeps the
+/* The six apps, side by side with their names. Each column keeps the
    width it had when there were four (560px across four). */
 .door-apps {
   list-style: none;
   margin: auto 0 var(--s-2);
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--s-4);
-  max-width: 680px;
+  max-width: 820px;
 }
 .door-apps li { display: grid; justify-items: start; gap: 10px; min-width: 0; }
 .door-apps img {
